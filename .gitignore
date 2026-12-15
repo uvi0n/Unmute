@@ -1,0 +1,5 @@
+*.exe
+*.syso
+dist/
+.cache/
+*.tmp
