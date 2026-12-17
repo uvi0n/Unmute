@@ -312,6 +312,12 @@ func (w *Window) action(name string, arg json.RawMessage) error {
 		_ = json.Unmarshal(arg, &v)
 	}
 	switch name {
+	case "setupYM":
+		w.app.SetupYM()
+	case "setupSpotify":
+		w.app.SetupSpotify(false)
+	case "removeSpotify":
+		w.app.SetupSpotify(true)
 	case "toggle":
 		w.app.Toggle()
 	case "install":
@@ -352,8 +358,6 @@ func (w *Window) action(name string, arg json.RawMessage) error {
 		}
 	case "reloadList":
 		return w.app.ReloadList()
-	case "clearHistory":
-		w.app.ClearHistory()
 	case "checkUpdate":
 		w.app.CheckUpdate()
 	case "thanksSeen":

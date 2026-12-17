@@ -258,8 +258,6 @@ func (w *Window) action(name string, arg json.RawMessage) error {
 		return w.app.SetSetting(key, m["value"])
 	case "reloadList":
 		return w.app.ReloadList()
-	case "clearHistory":
-		w.app.ClearHistory()
 	case "checkUpdate":
 		w.app.CheckUpdate()
 	case "thanksSeen":

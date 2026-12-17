@@ -83,6 +83,8 @@ func Run(o Options) {
 	if o.OnApp != nil {
 		o.OnApp(a)
 	}
+	stopSpotify := a.StartSpotifyBridge()
+	defer stopSpotify()
 	winutil.RegisterNotifications(assets.Icon(a.DarkIcons(), true))
 	win := ui.New(a)
 	a.OnShowWindow = win.Show

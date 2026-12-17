@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="62" viewBox="0 0 270 62">
+ <rect x="1" y="1" width="268" height="60" rx="16" fill="#191a1e" stroke="#52545a"/>
+ <text x="22" y="38" fill="white" font-family="Segoe UI,Arial,sans-serif" font-weight="600" font-size="19">Как установить</text>
+ <path d="M225 39l15-15m-14 0h14v14" fill="none" stroke="#d3ff85" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

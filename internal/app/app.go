@@ -40,7 +40,12 @@ const (
 )
 
 type App struct {
-	Version string
+	spotifyNow        *SpotifyNowPlayingView
+	spotifyNowAt      time.Time
+	spotifySeen       time.Time
+	spotifyMode       string
+	spotifyBindFailed bool
+	Version           string
 
 	store  *store.Store
 	likes  *store.Likes
@@ -287,35 +292,36 @@ func (a *App) Toggle() {
 }
 
 func (a *App) InstallPatch() {
-	a.run("установка патча…", func() error {
-		a.mu.Lock()
-		dir := a.ymDir
-		a.mu.Unlock()
-		if dir == "" {
-			return fmt.Errorf("яндекс музыка не найдена")
+	a.run("подключаем Яндекс Музыку…", a.installYM)
+}
+func (a *App) installYM() error {
+	a.mu.Lock()
+	dir := a.ymDir
+	a.mu.Unlock()
+	if dir == "" {
+		return fmt.Errorf("яндекс музыка не найдена")
+	}
+	ym.Kill()
+	// Patch сам справляется со старой версией скрипта и с повреждённой установкой,
+	// а при ошибке возвращает asar как было — поэтому клиент запускаем в любом случае
+	err := asarpatch.Patch(ym.ASARPath(dir), ym.IntegrityPath(dir), a.script)
+	if err == nil {
+		// macOS: изменённое приложение надо переподписать, иначе оно не запустится
+		err = ym.AfterPatch(dir)
+	}
+	err = ym.Explain(err)
+	if err == nil {
+		a.store.UpdateSettings(func(s *store.Settings) { s.Enabled = true })
+	}
+	if a.store.Settings().RestartYM {
+		if lerr := ym.Launch(dir); err == nil {
+			err = lerr
 		}
-		ym.Kill()
-		// Patch сам справляется со старой версией скрипта и с повреждённой установкой,
-		// а при ошибке возвращает asar как было — поэтому клиент запускаем в любом случае
-		err := asarpatch.Patch(ym.ASARPath(dir), ym.IntegrityPath(dir), a.script)
-		if err == nil {
-			// macOS: изменённое приложение надо переподписать, иначе оно не запустится
-			err = ym.AfterPatch(dir)
-		}
-		err = ym.Explain(err)
-		if err == nil {
-			a.store.UpdateSettings(func(s *store.Settings) { s.Enabled = true })
-		}
-		if a.store.Settings().RestartYM {
-			if lerr := ym.Launch(dir); err == nil {
-				err = lerr
-			}
-		}
-		if err != nil {
-			return fmt.Errorf("установка патча: %w", err)
-		}
-		return nil
-	})
+	}
+	if err != nil {
+		return fmt.Errorf("установка патча: %w", err)
+	}
+	return nil
 }
 
 func (a *App) RemovePatch() {
@@ -385,6 +391,8 @@ func (a *App) SetSetting(key string, value any) error {
 		a.store.UpdateSettings(func(s *store.Settings) { s.HideToTray = b })
 	case "animations":
 		a.store.UpdateSettings(func(s *store.Settings) { s.Animations = b })
+	case "spotifyAuto":
+		a.store.UpdateSettings(func(s *store.Settings) { s.SpotifyAuto = b })
 	case "localStats":
 		a.store.UpdateSettings(func(s *store.Settings) { s.LocalStats = b })
 	case "showMenuBar":
@@ -407,11 +415,6 @@ func (a *App) SetSetting(key string, value any) error {
 	}
 	a.changed()
 	return nil
-}
-
-func (a *App) ClearHistory() {
-	a.store.ClearHistory()
-	a.changed()
 }
 
 func (a *App) DismissError() {
@@ -572,40 +575,9 @@ func (a *App) CurrentPlaying() (np ipc.NowPlaying, at time.Time, ok bool) {
 }
 
 func (a *App) handleEvent(e ipc.Event) {
-	if e.TrackID == "" || a.store.RecentlyRecorded(e.TrackID, dedupeWindow, false) {
-		return
+	if e.Type == "replaced" || e.Type == "failed" {
+		a.store.CountReplacement(e.TrackID, e.Type == "failed", time.Now(), dedupeWindow)
 	}
-	failed := e.Type == "failed"
-	title := e.Title
-	if title == "" {
-		title = "трек " + e.TrackID
-	}
-	entry := store.Entry{TrackID: e.TrackID, Title: title, Artist: e.Artist, Cover: coverURL(e.Cover), Time: time.Now(), Failed: failed}
-	a.store.Record(entry)
-	// всё уже известно от клиента, а своего трека в Яндекс Музыке и нет
-	if isCustomTrackID(e.TrackID) || (e.Title != "" && e.Artist != "" && entry.Cover != "") {
-		return
-	}
-
-	go func() {
-		meta, err := fetchTrack(e.TrackID)
-		if err == nil {
-			if meta.Cover == "" {
-				meta.Cover = entry.Cover // удалённый трек: обложка есть только у подмены в клиенте
-			}
-			// название и исполнители из клиента — с подменой, их не перетираем
-			if e.Title != "" {
-				meta.Title = e.Title
-			}
-			if e.Artist != "" {
-				meta.Artist = e.Artist
-			}
-			a.store.UpdateEntry(entry.TrackID, entry.Time, func(x *store.Entry) {
-				x.Title, x.Artist, x.Cover = meta.Title, meta.Artist, meta.Cover
-			})
-			a.changed()
-		}
-	}()
 }
 
 // isCustomTrackID — свой трек (его нет в Яндекс Музыке): пользователя или из базы.
@@ -615,32 +587,14 @@ func isCustomTrackID(id string) bool {
 	return err == nil && n >= 600000000000000 && n < 600000002000000
 }
 
-// recordPlay записывает в историю начавшийся трек: подменённый — как замену
-// (повторное воспроизведение без нового запроса файла), остальные — «без замены».
+// Cached replacements can start without another download event.
 func (a *App) recordPlay(np ipc.NowPlaying) {
 	if np.Replaced {
-		a.handleEvent(ipc.Event{Type: "replaced", TrackID: np.TrackID, Title: np.Title, Artist: np.Artist, Cover: np.Artwork, Local: np.Local})
-		return
+		a.handleEvent(ipc.Event{Type: "replaced", TrackID: np.TrackID})
 	}
-	if a.store.RecentlyRecorded(np.TrackID, dedupeWindow, true) {
-		return
-	}
-	a.store.Record(store.Entry{
-		TrackID: np.TrackID, Title: np.Title, Artist: np.Artist, Cover: np.Artwork,
-		Time: time.Now(), Original: true,
-	})
 }
 
 // --- снимок для интерфейса ---
-
-type HistoryItem struct {
-	Title    string `json:"title"`
-	Artist   string `json:"artist"`
-	Cover    string `json:"cover"`
-	Time     int64  `json:"time"`
-	Failed   bool   `json:"failed"`
-	Original bool   `json:"original"`
-}
 
 type NowPlayingView struct {
 	ipc.NowPlaying
@@ -648,16 +602,19 @@ type NowPlayingView struct {
 }
 
 type State struct {
-	SpotifyFound bool           `json:"spotifyFound"`
-	Counters     store.Counters `json:"localCounters"`
-	Version      string         `json:"version"`
-	GoVersion    string         `json:"goVersion"`
-	Arch         string         `json:"arch"`
-	RepoURL      string         `json:"repoUrl"`
-	DonateURL    string         `json:"donateUrl"`
-	YMDir        string         `json:"ymDir"`
-	YMVersion    string         `json:"ymVersion"`
-	Patch        Patch          `json:"patch"`
+	SpotifyNowPlaying *SpotifyNowPlayingView `json:"spotifyNowPlaying"`
+	SpotifyConnected  bool                   `json:"spotifyConnected"`
+	SpotifyMode       string                 `json:"spotifyMode"`
+	SpotifyFound      bool                   `json:"spotifyFound"`
+	Counters          store.Counters         `json:"localCounters"`
+	Version           string                 `json:"version"`
+	GoVersion         string                 `json:"goVersion"`
+	Arch              string                 `json:"arch"`
+	RepoURL           string                 `json:"repoUrl"`
+	DonateURL         string                 `json:"donateUrl"`
+	YMDir             string                 `json:"ymDir"`
+	YMVersion         string                 `json:"ymVersion"`
+	Patch             Patch                  `json:"patch"`
 	// PulseSync — клиент с PulseSync-mod: он считает патч F_ckCensor повреждением своего мода
 	PulseSync bool `json:"pulseSync"`
 	// PulseSyncAddon — в PulseSync установлен аддон FckCensor, он мешает патчу
@@ -674,7 +631,6 @@ type State struct {
 	Reachable       bool            `json:"reachable"`
 	NowPlaying      *NowPlayingView `json:"nowPlaying"`
 	Stats           store.Stats     `json:"stats"`
-	History         []HistoryItem   `json:"history"`
 	Settings        store.Settings  `json:"settings"`
 	Update          UpdateInfo      `json:"update"`
 	Startup         StartupUpdate   `json:"startup"`
@@ -683,13 +639,12 @@ type State struct {
 }
 
 func (a *App) Snapshot() State {
-	hist := a.store.History()
 	found := spotifyFound()
 	s := a.store.Settings()
 
 	a.mu.Lock()
 	st := State{
-		SpotifyFound: found, Counters: a.store.LocalCounters(),
+		SpotifyMode: a.spotifyModeLocked(), SpotifyFound: found, Counters: a.store.LocalCounters(),
 		Version:         a.Version,
 		GoVersion:       strings.TrimPrefix(runtime.Version(), "go"),
 		Arch:            runtime.GOARCH,
@@ -713,34 +668,12 @@ func (a *App) Snapshot() State {
 		Update:          a.update,
 		Startup:         a.startup,
 	}
+	st.SpotifyNowPlaying, st.SpotifyConnected = a.spotifyNowLocked(time.Now())
 	if np := a.nowPlaying; np != nil && st.Connected {
-		st.NowPlaying = &NowPlayingView{NowPlaying: *np, Replaced: np.Replaced || playingReplaced(np, hist)}
+		st.NowPlaying = &NowPlayingView{NowPlaying: *np, Replaced: np.Replaced}
 	}
 	a.mu.Unlock()
 
-	st.History = make([]HistoryItem, len(hist))
-	for i, e := range hist {
-		st.History[i] = HistoryItem{Title: e.Title, Artist: e.Artist, Cover: e.Cover, Time: e.Time.UnixMilli(), Failed: e.Failed, Original: e.Original}
-	}
 	st.Thanks = a.thanksView()
 	return st
-}
-
-// playingReplaced сопоставляет трек из «сейчас играет» с недавними заменами по названию:
-// клиент сообщает о воспроизведении только название, без id трека.
-func playingReplaced(np *ipc.NowPlaying, hist []store.Entry) bool {
-	title := strings.ToLower(strings.TrimSpace(np.Title))
-	if title == "" {
-		return false
-	}
-	for _, e := range hist {
-		if time.Since(e.Time) > time.Hour {
-			break
-		}
-		t := strings.ToLower(e.Title)
-		if !e.Failed && (t == title || strings.HasPrefix(t, title+" (")) {
-			return true
-		}
-	}
-	return false
 }

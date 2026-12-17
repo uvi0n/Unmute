@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -40,5 +41,25 @@ func TestMigrateLegacy(t *testing.T) {
 	RemoveLegacy()
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
 		t.Fatal("папку только с ipc.json и журналом нужно убирать")
+	}
+}
+
+func TestHistoryMigrationPreservesState(t *testing.T) {
+	tempDataDir(t)
+	if err := os.MkdirAll(Dir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(Dir(), "state.json")
+	legacy := "{\"settings\":{\"theme\":\"dark\",\"spotifyAuto\":true},\"stats\":{\"total\":17,\"failed\":2},\"localCounters\":{\"replacements\":12},\"history\":[{\"trackId\":\"private\",\"title\":\"private\"}],\"future\":{\"keep\":true}}"
+	if err := os.WriteFile(p, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := Open()
+	if !s.Settings().SpotifyAuto || s.Settings().Theme != "dark" || s.Stats().Total != 17 || s.Stats().Failed != 2 || s.LocalCounters().Replacements != 12 {
+		t.Fatal("unrelated state was lost")
+	}
+	buf, err := os.ReadFile(p)
+	if err != nil || strings.Contains(string(buf), "private") || strings.Contains(string(buf), "\"history\"") || !strings.Contains(string(buf), "\"future\"") {
+		t.Fatalf("unexpected migrated state: %s (%v)", buf, err)
 	}
 }

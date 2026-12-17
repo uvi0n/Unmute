@@ -38,8 +38,12 @@ func TestLocalReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &App{store: store.Open()}
+	var sequence int
 	add := func(failed, original bool) {
-		a.store.Record(store.Entry{Time: time.Now(), TrackID: "secret", Title: "private", Failed: failed, Original: original})
+		sequence++
+		if !original {
+			a.store.CountReplacement(fmt.Sprint("secret", sequence), failed, time.Now(), dedupeWindow)
+		}
 	}
 	add(false, false)
 	if a.Settings().LocalStats || a.store.LocalCounters() != (store.Counters{}) {

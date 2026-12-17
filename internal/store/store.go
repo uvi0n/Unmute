@@ -1,7 +1,8 @@
-// Package store хранит настройки, историю замен и статистику в %LOCALAPPDATA%\F_ckCensor.
+// Package store хранит настройки и сводную статистику в %LOCALAPPDATA%\F_ckCensor.
 package store
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,14 +11,15 @@ import (
 	"time"
 )
 
-const historyLimit = 1000
+const recentReplacementLimit = 256
 
 type Settings struct {
-	Enabled    bool `json:"enabled"`
-	Autostart  bool `json:"autostart"`
-	RestartYM  bool `json:"restartYM"`
-	AutoUpdate bool `json:"autoUpdate"`
-	HideToTray bool `json:"hideToTray"`
+	SpotifyAuto bool `json:"spotifyAuto"`
+	Enabled     bool `json:"enabled"`
+	Autostart   bool `json:"autostart"`
+	RestartYM   bool `json:"restartYM"`
+	AutoUpdate  bool `json:"autoUpdate"`
+	HideToTray  bool `json:"hideToTray"`
 	// Theme — тема окна: system (как в Windows), light или dark
 	Theme string `json:"theme"`
 	// Animations — анимации в окне программы (по умолчанию включены)
@@ -40,18 +42,6 @@ func (s Settings) Zoom() float64 {
 	return float64(s.UIScale) / 100
 }
 
-// Entry — один трек в истории.
-type Entry struct {
-	TrackID string    `json:"trackId"`
-	Title   string    `json:"title"`
-	Artist  string    `json:"artist"`
-	Cover   string    `json:"cover"`
-	Time    time.Time `json:"time"`
-	Failed  bool      `json:"failed"`
-	// Original — трек сыграл как есть: замены для него нет. В статистику не идёт.
-	Original bool `json:"original,omitempty"`
-}
-
 type Stats struct {
 	Total     int    `json:"total"`
 	Failed    int    `json:"failed"`
@@ -62,7 +52,6 @@ type Stats struct {
 type data struct {
 	Settings    Settings  `json:"settings"`
 	Stats       Stats     `json:"stats"`
-	History     []Entry   `json:"history"`
 	LastUpdated time.Time `json:"lastUpdateCheck"`
 	Counters    Counters  `json:"localCounters"`
 	// Reports — отправленные сообщения о цензуре (см. reports.go)
@@ -75,9 +64,10 @@ type Counters struct {
 }
 
 type Store struct {
-	mu   sync.Mutex
-	path string
-	d    data
+	mu     sync.Mutex
+	path   string
+	d      data
+	recent map[[32]byte]time.Time // never serialized
 }
 
 // Dir — папка данных программы: %LOCALAPPDATA%\F_ckCensor в Windows,
@@ -139,7 +129,9 @@ func Open() *Store {
 		ShowMenuBar: true,
 	}
 	if raw, err := os.ReadFile(s.path); err == nil {
-		_ = json.Unmarshal(raw, &s.d)
+		if json.Unmarshal(raw, &s.d) == nil {
+			removeHistoryField(s.path, raw)
+		}
 	}
 	return s
 }
@@ -150,10 +142,31 @@ func (s *Store) save() {
 	if err != nil {
 		return
 	}
-	_ = os.MkdirAll(filepath.Dir(s.path), 0755)
-	tmp := s.path + ".tmp"
-	if os.WriteFile(tmp, raw, 0644) == nil {
-		_ = os.Rename(tmp, s.path)
+	writeState(s.path, raw)
+}
+
+// Remove only the obsolete field, preserving unrelated state.
+func removeHistoryField(path string, raw []byte) {
+	var state map[string]json.RawMessage
+	if json.Unmarshal(raw, &state) != nil {
+		return
+	}
+	if _, found := state["history"]; !found {
+		return
+	}
+	delete(state, "history")
+	if b, err := json.MarshalIndent(state, "", "  "); err == nil {
+		writeState(path, b)
+	}
+}
+
+func writeState(path string, raw []byte) {
+	_ = os.MkdirAll(filepath.Dir(path), 0755)
+	tmp := path + ".tmp"
+	if os.WriteFile(tmp, raw, 0600) == nil {
+		if err := os.Rename(tmp, path); err != nil {
+			_ = os.Remove(tmp)
+		}
 	}
 }
 
@@ -185,72 +198,46 @@ func (s *Store) Stats() Stats {
 	return s.d.Stats
 }
 
-func (s *Store) History() []Entry {
+// CountReplacement updates aggregate counters only. Duplicate suppression
+// uses bounded, ephemeral hashes that are never written to disk.
+func (s *Store) CountReplacement(trackID string, failed bool, now time.Time, window time.Duration) {
+	if trackID == "" {
+		return
+	}
+	id := sha256.Sum256([]byte(trackID))
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]Entry(nil), s.d.History...)
-}
-
-// RecentlyRecorded — был ли трек уже записан за последние window.
-// Клиент может запросить файл повторно (предзагрузка, перемотка), это не новая замена.
-// withOriginal — учитывать и записи «без замены».
-func (s *Store) RecentlyRecorded(trackID string, window time.Duration, withOriginal bool) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, e := range s.d.History {
-		if time.Since(e.Time) > window {
-			break
-		}
-		if e.TrackID == trackID && (withOriginal || !e.Original) {
-			return true
+	if age := now.Sub(s.recent[id]); age >= 0 && age < window {
+		return
+	}
+	if s.recent == nil {
+		s.recent = make(map[[32]byte]time.Time)
+	}
+	for key, prev := range s.recent {
+		if now.Sub(prev) >= window {
+			delete(s.recent, key)
 		}
 	}
-	return false
-}
-
-// Record добавляет запись в начало истории и обновляет статистику.
-func (s *Store) Record(e Entry) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.rollDay(e.Time)
-	switch {
-	case e.Original:
-	case e.Failed:
+	if len(s.recent) >= recentReplacementLimit {
+		for key := range s.recent {
+			delete(s.recent, key)
+			break
+		}
+	}
+	s.recent[id] = now
+	s.rollDay(now)
+	if failed {
 		s.d.Stats.Failed++
 		if s.d.Settings.LocalStats {
 			s.d.Counters.Failures++
 		}
-	default:
+	} else {
 		s.d.Stats.Total++
+		s.d.Stats.Today++
 		if s.d.Settings.LocalStats {
 			s.d.Counters.Replacements++
 		}
-		s.d.Stats.Today++
 	}
-	s.d.History = append([]Entry{e}, s.d.History...)
-	if len(s.d.History) > historyLimit {
-		s.d.History = s.d.History[:historyLimit]
-	}
-	s.save()
-}
-
-// UpdateEntry дополняет запись данными (например, метаданными трека после загрузки).
-func (s *Store) UpdateEntry(trackID string, at time.Time, f func(*Entry)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.d.History {
-		if s.d.History[i].TrackID == trackID && s.d.History[i].Time.Equal(at) {
-			f(&s.d.History[i])
-			s.save()
-			return
-		}
-	}
-}
-
-func (s *Store) ClearHistory() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.d.History = nil
 	s.save()
 }
 

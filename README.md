@@ -1,34 +1,48 @@
-# Unmute
+<h1 align="center">Unmute</h1>
+<p align="center">Оригинальные версии треков в Яндекс Музыке и Spotify для Windows</p>
 
-Unmute для Windows x64 помогает выбрать собственную версию трека в настольной Яндекс Музыке. В окне доступны статус плеера, история замен и настройки. Для локальных замен используйте аудиофайлы, на которые у вас есть права.
+<p align="center">
+  <a href="https://github.com/uvi0n/Unmute/releases/download/v2.5.0/Unmute-Setup.exe"><img src="images/download.svg" width="550" alt="Скачать установщик Unmute 2.5.0 для Windows x64"></a><br>
+  <a href="INSTALL.md"><img src="images/guide.svg" width="270" alt="Как установить"></a>
+  <a href="https://github.com/uvi0n/Unmute/releases/tag/v2.5.0"><img src="images/release.svg" width="270" alt="Все файлы релиза"></a>
+</p>
 
-**Spotify в разработке. Подмена недоступна.** Unmute только проверяет наличие Spotify в стандартных папках Windows. Управление воспроизведением и изменение файлов Spotify отсутствуют.
+**Скачайте только [Unmute-Setup.exe](https://github.com/uvi0n/Unmute/releases/download/v2.5.0/Unmute-Setup.exe).** Откройте файл и нажмите **Установить**. В Unmute выберите нужный плеер. Можно подключить оба.
 
-[Скачать для Windows](https://github.com/uvi0n/Unmute/releases/latest) · [Установка](INSTALL.md) · [Вопросы и ответы](FAQ.md) · [Сообщить о проблеме](https://github.com/uvi0n/Unmute/issues)
+![Первый запуск с двумя кнопками установки](images/start.png)
 
-![Главное окно Unmute с тестовыми данными](images/UM.png)
+| Плеер | Что произойдёт при нажатии |
+| --- | --- |
+| **Яндекс Музыка** | Unmute установит отсутствующий клиент через WinGet и применит патч. Если клиент уже есть, достаточно подключить его. |
+| **Spotify Desktop · бета** | Unmute установит отсутствующий клиент через WinGet, загрузит Spicetify и подключит расширение. Войдите в Spotify и включите **Локальные файлы**. |
 
-Скриншот сделан на изолированном стенде с тестовыми состояниями плееров.
+При подключении плеер может перезапуститься. Нужны интернет и WebView2. Установщик без цифровой подписи. [Проверить SHA-256](https://github.com/uvi0n/Unmute/releases/download/v2.5.0/SHA256SUMS.txt) · [Помощь и удаление](FAQ.md)
 
-## Данные и обновления
+## Как выглядит замена
 
-- Локальная статистика изначально выключена. При включении программа считает замены и ошибки. По кнопке можно сохранить два числа в JSON. История воспроизведения хранится отдельно на компьютере.
-- Unmute не отправляет аналитику. Для загрузки каталога используется [FkCensorData](https://github.com/fcensor-data/FkCensorData). При ручной отправке жалобы информация о треке и введённый комментарий передаются службам модерации.
-- Для проверки обновлений используется только [репозиторий Unmute](https://github.com/uvi0n/Unmute). Автоматическая установка при запуске отключается в настройках. Обновлятор сверяет адрес файла, размер, SHA-256 из метаданных GitHub, формат Windows x64 и версию приложения. Если релиз закрыт, приложение не запрашивает пароль или токен.
-- Установка интеграции Яндекса меняет локальные файлы клиента. Изменения в новой версии клиента могут повлиять на совместимость.
+Запустите музыку как обычно. В Spotify звёздочка в списке показывает совпадение с каталогом. В Unmute отметка **«заменён Unmute»** показывает, что запустилась замена. Если файл ещё не готов, может заиграть версия Spotify. Поддержка зависит от версии клиента и способа запуска трека.
+
+![Состояние двух плееров и отметка замены](images/players.png)
+
+| Настройки | О программе |
+| --- | --- |
+| [![Настройки подключения](images/settings.png)](images/settings.png) | [![Версия и компоненты](images/about.png)](images/about.png) |
+
+Снимки интерфейса сделаны с демонстрационными данными. Музыка в установщик не входит. Используйте только записи, на которые у вас есть права. Unmute не заменяет подписку и не связан с Яндексом или Spotify.
 
 ## Сборка для Windows x64
 
-Для воспроизведения сборки v2.4.1 использовался Go 1.25.14. Ресурс значка уже входит в исходники.
+Go 1.25.14 и NSIS 3.13. Ресурс значка уже включён в исходники.
 
 ```powershell
 $env:CGO_ENABLED = "0"
 go mod verify
-go test ./... -count=1
-go build -trimpath -buildvcs=false -ldflags "-H=windowsgui -s -w" -o Unmute.exe ./cmd/F_ckCensor
+go test -tags spotify_catalog_pilot ./... -count=1
+go build -tags spotify_catalog_pilot -trimpath -buildvcs=false -ldflags "-H=windowsgui -s -w" -o dist/Unmute.exe ./cmd/F_ckCensor
+makensis installer/Unmute.nsi
 ```
 
-Исходник значка находится в [UM.svg](assets/UM.svg). Для повторной генерации ICO нужны Node.js, Playwright и Edge. Из корня проекта запустите `node assets/build-icons.cjs`, затем `make icon` с MinGW windres. Для точного воспроизведения EXE используйте включённый файл .syso.
+Снимки можно повторить через `node scripts/screenshots.cjs` с установленными Playwright и Edge.
 
 ## Авторы и лицензии
 
