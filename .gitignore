@@ -1,5 +1,13 @@
+FkCensor.exe
+F_ckCensor.exe
+/F_ckCensor
+F_ckCensor-*
+/FkCensor
+FkCensor-*
 *.exe
-*.syso
-dist/
-.cache/
-*.tmp
+*.tar.gz
+*.zip
+*.exe~
+tools/
+supabase/
+admin/
