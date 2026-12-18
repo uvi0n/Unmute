@@ -423,7 +423,8 @@ button:disabled{cursor:default;opacity:.5}
       <div class="group">
         <div class="label">Spotify · каталог и кэш</div>
         <div class="sub" id="sp-summary"></div>
-        <div class="btns"><button class="btn" data-act="clearSpotifyCache" id="sp-clear">очистить кэш</button></div>
+        <div class="sub" id="catalog-result"></div>
+        <div class="btns"><button class="btn" data-act="refreshCatalog" id="refresh-catalog">обновить каталог</button><button class="btn" data-act="clearSpotifyCache" id="sp-clear">очистить кэш</button></div>
         <div class="sub" id="sp-keep"></div>
         <details><summary>Последние замены Spotify за сеанс</summary><div id="sp-recent" class="sub" style="white-space:pre-line"></div></details>
       </div>
@@ -505,7 +506,7 @@ const OPTS = [
   MAC ? ['autostart', 'запуск при входе в систему', 'стартует без окна, в строке меню']
       : ['autostart', 'запуск вместе с windows', 'стартует свёрнутым в трей'],
   ['restartYM', 'перезапуск яндекс музыки', 'запускать клиент после установки или удаления патча'],
-  ['autoUpdate', 'проверка обновлений', 'проверять и устанавливать обновления Unmute при запуске'],
+  ['autoUpdate', 'автообновление', 'при запуске обновлять Unmute и подключённый каталог Spotify из uvi0n/Unmute'],
   ['hideToTray', MAC ? 'работать в фоне' : 'сворачивать в трей', 'крестик прячет окно, а не закрывает программу'],
   ['showMenuBar', 'значок в строке меню', 'выключен — программа работает в фоне, окно открывается повторным запуском Unmute', 'mac'],
   ['animations', 'анимации', 'плавные переходы между вкладками и появление элементов'],
@@ -733,6 +734,8 @@ function render() {
   $('spotify-now-card').hidden = MAC;
   const spTrack = s.spotifyNowPlaying;
   $('sp-summary').textContent = 'По ID — '+(s.spotifyExact??'…')+' · По метаданным — '+(s.spotifyConditional??'…')+' · MP3 в AutoCache — '+(s.spotifyCacheBytes>=0?(s.spotifyCacheBytes/1048576).toFixed(1)+' МиБ':'нет данных');
+  $('catalog-result').textContent=s.catalogBusy?'Проверяем каталог…':s.catalogStatus||'Источник · uvi0n/Unmute';
+  $('refresh-catalog').disabled=!!s.catalogBusy;
   $('sp-clear').disabled=!!s.busy||!spTrack||!s.spotifyConnected||!(s.spotifyCacheBytes>0);
   $('sp-keep').textContent=spTrack?'Сохраняются текущий и следующий треки, а также файлы, использованные за последнюю минуту.':'Для очистки откройте Spotify и выберите трек.';
   $('sp-recent').textContent=s.spotifyRecent?.join('\n')||'Пока нет замен';
@@ -801,9 +804,11 @@ function render() {
   $('a-ym').textContent = s.ymVersion ? `${s.ymVersion}, ${patchText}` : 'не найдена';
   $('a-list').textContent = s.connected && s.listCount ? num(s.listCount) : '—';
   const ub = $('b-update');
-  ub.disabled = u.checking;
-  ub.textContent = u.newer ? `релиз ${u.latest}` : u.checking ? 'проверяем…' : 'проверить обновления';
-  ub.onclick = () => (u.newer ? act('open', u.url) : act('checkUpdate'));
+  const phase=s.startup?.phase;
+  const running=phase&&phase!=='done'&&phase!=='pending';
+  ub.disabled = !!(running||u.checking||s.busy);
+  ub.textContent = running ? phase==='downloading'?`загрузка ${Math.round((s.startup.progress||0)*100)}%`:phase==='checking'?'проверяем…':'установка…' : u.newer ? `обновить до ${u.latest}` : u.checking ? 'проверяем…' : 'проверить обновления';
+  ub.onclick = () => (u.newer ? act('installUpdate') : act('checkUpdate'));
 }
 
 // Тема: «как в системе» следует теме Windows; шапку окна красит сама программа

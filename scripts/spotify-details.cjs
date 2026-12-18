@@ -45,6 +45,17 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
  assert.equal(await p.locator('#um-details').count(),0);
  await p.click('main button');await p.waitForFunction(()=>Spicetify.Player.data.item.uri===uri);
  assert.equal(await p.locator("#queue").count(),1);
+ await p.waitForSelector('#um-versions button');
+ await p.evaluate(()=>{window.open=u=>window.draft=u;pos=31234});
+ await p.click('#um-versions button:last-child');
+ assert.match(await p.evaluate(()=>draft),/^https:\/\/github\.com\/uvi0n\/Unmute\/issues\/new.*79932386/);
+ await p.click('#um-versions button:first-child');
+ await p.waitForFunction(()=>Spicetify.Player.data.item.uri===from);
+ await p.waitForTimeout(1400);
+ assert.equal(await p.evaluate(()=>Spicetify.Player.data.item.uri===from&&pos===31234),true);
+ await p.click('#um-versions button:first-child');
+ await p.waitForFunction(()=>Spicetify.Player.data.item.uri===uri);
+ assert.equal(await p.evaluate(()=>pos),31234);
  assert.deepEqual(errors,[]);
  console.log("PASS automatic handover, error-only retry, single Play, anchored star, latest position, pause, stale request, cover, lyrics, credits, cleanup");
  }finally{await browser.close()}

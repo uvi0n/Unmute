@@ -360,6 +360,10 @@ func (w *Window) action(name string, arg json.RawMessage) error {
 		}
 	case "reloadList":
 		return w.app.ReloadList()
+	case "refreshCatalog":
+		go w.app.RefreshCatalog()
+	case "installUpdate":
+		w.app.InstallAvailableUpdate()
 	case "checkUpdate":
 		w.app.CheckUpdate()
 	case "thanksSeen":

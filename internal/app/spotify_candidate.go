@@ -13,9 +13,9 @@ import (
 	"unicode"
 )
 
-const spotifyPilotMaxManifestBytes = 1024 << 10
+const spotifyPilotMaxManifestBytes = 3 << 20
 const spotifyPilotSourceManifest = "58dfe456713db1a8026f0a616a9eb7334a086ed3"
-const spotifyPilotMaxEntries = 2400
+const spotifyPilotMaxEntries = 5000
 
 var spotifyIDPattern = regexp.MustCompile("^[A-Za-z0-9]{22}$")
 var spotifyGitOID = regexp.MustCompile("^[0-9a-f]{40}$")

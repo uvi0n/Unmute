@@ -67,11 +67,16 @@ func (a *App) spotifyHandler(w http.ResponseWriter, r *http.Request) {
 	changed := a.spotifyModeLocked() != mode
 	a.spotifySeen = time.Now()
 	a.spotifyMode = mode
+	cat := a.catalog
 	a.mu.Unlock()
 	if changed {
 		a.changed()
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if cat != nil && a.Settings().SpotifyAuto && origin == "https://xpui.app.spotify.com" && r.URL.Query().Get("catalog") != fmt.Sprint(cat.rev) {
+		w.Write(cat.reply)
+		return
+	}
 	fmt.Fprintf(w, `{"protocol":1,"enabled":%t}`, a.Settings().SpotifyAuto)
 }
 

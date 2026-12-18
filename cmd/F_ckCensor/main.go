@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const version = "v2.5.6"
+const version = "v2.6.0"
 const identity = "Unmute/Windows-x64/" + version + ";stable"
 
 //go:embed NOTICES.txt

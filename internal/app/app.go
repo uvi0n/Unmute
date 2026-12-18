@@ -77,6 +77,9 @@ type App struct {
 	listReload time.Time
 	// listReloadErr — чем закончилось последнее обновление по просьбе: пусто — получилось
 	listReloadErr string
+	catalog       *catalogState
+	catalogBusy   bool
+	catalogStatus string
 	update        UpdateInfo
 	// обновление при запуске: состояние для заставки и отмена скачивания
 	startup       StartupUpdate
@@ -107,6 +110,12 @@ func New(version, script string, st *store.Store, launch Launch) *App {
 		_ = winutil.SetAutostart(true)
 	}
 	go a.watchPatch()
+	if len(spotifyPilotAssets) > 0 {
+		a.loadCatalog()
+		if st.Settings().SpotifyAuto && st.Settings().AutoUpdate && !updatesDisabled {
+			go a.RefreshCatalog()
+		}
+	}
 
 	if st.Settings().AutoUpdate && !updatesDisabled {
 		switch launch {
@@ -605,6 +614,8 @@ type NowPlayingView struct {
 type State struct {
 	SpotifyRecent      []string `json:"spotifyRecent"`
 	SpotifyCacheBytes  int64    `json:"spotifyCacheBytes"`
+	CatalogBusy        bool     `json:"catalogBusy"`
+	CatalogStatus      string   `json:"catalogStatus"`
 	SpotifyExact       int      `json:"spotifyExact"`
 	SpotifyConditional int      `json:"spotifyConditional"`
 
@@ -674,6 +685,8 @@ func (a *App) Snapshot() State {
 		Update:          a.update,
 		Startup:         a.startup,
 	}
+	st.CatalogBusy, st.CatalogStatus = a.catalogBusy, a.catalogStatus
+	cat := a.catalog
 	st.SpotifyRecent = append([]string(nil), a.spotifyRecent...)
 	st.SpotifyNowPlaying, st.SpotifyConnected = a.spotifyNowLocked(time.Now())
 	if np := a.nowPlaying; np != nil && st.Connected {
@@ -685,6 +698,10 @@ func (a *App) Snapshot() State {
 	st.SpotifyExact = len(spotifyAssets) + len(spotifyPilotAssets)
 	if len(spotifyPilotAssets) > 0 {
 		st.SpotifyConditional = len(metadataRoutes)
+		if cat != nil {
+			st.SpotifyExact += len(cat.assets)
+			st.SpotifyConditional -= cat.promoted
+		}
 	}
 	st.Thanks = a.thanksView()
 	return st

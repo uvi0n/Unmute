@@ -69,6 +69,14 @@ func (a *App) spotifyPrepareHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	id, source, ok := spotifyChooseSource(r.URL.RawQuery, spotifyPilotAssets)
 	if !ok {
+		a.mu.Lock()
+		cat := a.catalog
+		a.mu.Unlock()
+		if cat != nil {
+			id, source, ok = spotifyChooseSource(r.URL.RawQuery, cat.assets)
+		}
+	}
+	if !ok {
 		id, source, ok = matchSource(r.URL.RawQuery)
 	}
 	if !ok {

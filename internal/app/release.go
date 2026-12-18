@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const releaseURL = "https://api.github.com/repos/uvi0n/Unmute/releases/latest"
+const releaseURL = "https://api.github.com/repos/uvi0n/Unmute/releases?per_page=30"
 const maxSize = 128 << 20
 
 var stableTag = regexp.MustCompile(`^v(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})$`)

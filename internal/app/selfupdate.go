@@ -93,6 +93,22 @@ func (a *App) ReturnStartupUpdate() {
 }
 
 // RunStartupUpdate начинает проверку; заставка вызывает его, когда уже показана.
+// Install only after a successful check and a separate explicit click.
+// runUpdate reads the feed again and validates the artifact independently.
+func (a *App) InstallAvailableUpdate() {
+	a.mu.Lock()
+	if updatesDisabled || a.update.Checking || !a.update.Newer || a.busy != "" || a.startup.Phase != "" && a.startup.Phase != "done" {
+		a.mu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.startupCancel = cancel
+	a.startup = StartupUpdate{Phase: "checking"}
+	a.mu.Unlock()
+	a.changed()
+	go func() { defer cancel(); a.runUpdate(ctx, 15*time.Second, false) }()
+}
+
 func (a *App) RunStartupUpdate() {
 	a.mu.Lock()
 	if a.startup.Phase != "pending" {
@@ -278,10 +294,32 @@ func fetchRelease(ctx context.Context) (release, int, error) {
 	if resp.StatusCode != http.StatusOK {
 		return rel, resp.StatusCode, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&rel); err != nil {
+	var list []release
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&list); err != nil {
 		return rel, 200, errors.New("не удалось прочитать описание релиза")
 	}
-	return rel, 200, validateRelease(rel)
+	return selectRelease(list)
+}
+
+// This beta follows stable releases and only the explicitly named Unmute Windows beta series.
+// Drafts, offline previews, unrelated prereleases and missing assets remain ineligible.
+func selectRelease(list []release) (release, int, error) {
+	var best release
+	for _, candidate := range list {
+		if candidate.Prerelease {
+			if candidate.Name != "Unmute "+strings.TrimPrefix(candidate.TagName, "v")+" · Windows x64 · Бета" {
+				continue
+			}
+			candidate.Prerelease = false
+		}
+		if validateRelease(candidate) == nil && (best.TagName == "" || newerVersion(candidate.TagName, best.TagName)) {
+			best = candidate
+		}
+	}
+	if best.TagName == "" {
+		return best, 200, errors.New("нет подходящего релиза Unmute для Windows x64")
+	}
+	return best, 200, nil
 }
 
 // download скачивает файл в path, сообщает долю скачанного и сверяет размер и SHA-256.

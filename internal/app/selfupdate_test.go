@@ -28,10 +28,10 @@ func fakeGitHub(t *testing.T, tag string, body []byte, digest string, stall bool
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/release":
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			_ = json.NewEncoder(w).Encode([]map[string]any{{
 				"tag_name": tag, "html_url": RepoURL + "/releases/tag/" + tag,
 				"assets": []map[string]any{{"name": "Unmute.exe", "size": len(body), "digest": digest, "browser_download_url": RepoURL + "/releases/download/" + tag + "/Unmute.exe"}},
-			})
+			}})
 		case "/exe":
 			if stall {
 				w.Header().Set("Content-Length", "1000000")
