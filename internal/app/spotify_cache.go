@@ -15,6 +15,60 @@ import (
 	"time"
 )
 
+func spotifyCacheUsage() int64 {
+	root, err := spotifyMusicDir()
+	if err != nil {
+		return -1
+	}
+	dir, err := spotifyCacheDirectory(root, false)
+	if os.IsNotExist(err) {
+		return 0
+	}
+	if err != nil {
+		return -1
+	}
+	files, err := spotifyListCache(dir)
+	if err != nil {
+		return -1
+	}
+	var total int64
+	for _, f := range files {
+		if !strings.HasSuffix(strings.ToLower(f.Name()), ".mp3") {
+			continue
+		}
+		if info, e := f.Info(); e == nil && info.Mode().IsRegular() {
+			total += info.Size()
+		}
+	}
+	return total
+}
+
+func (a *App) ClearSpotifyCache() {
+	a.run("очищаем кэш Spotify…", func() error {
+		root, e := spotifyMusicDir()
+		if e != nil {
+			return e
+		}
+		dir, e := spotifyCacheDirectory(root, false)
+		if os.IsNotExist(e) {
+			return nil
+		}
+		if e != nil {
+			return e
+		}
+		spotifyManaged.Lock()
+		defer spotifyManaged.Unlock()
+		now := time.Now()
+		a.mu.Lock()
+		current, connected := a.spotifyNowLocked(now)
+		a.mu.Unlock()
+		if !connected || current == nil {
+			return fmt.Errorf("откройте Spotify и выберите трек для защиты текущей записи")
+		}
+		return spotifyPrune(dir, "", 0, now, current, true, spotifyOwnedMaxFiles, spotifyOwnedMaxBytes, true)
+	})
+}
+
 const spotifyCacheFolder = "AutoCache"
 const spotifyOwnedMaxBytes int64 = 96 << 20
 const spotifyOwnedMaxFiles = 5

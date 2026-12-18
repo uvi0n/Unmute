@@ -11,7 +11,7 @@ import (
 )
 
 func TestMetadataRequests(t *testing.T) {
-	if len(metadataRoutes) != 1887 {
+	if len(metadataRoutes) != 1026 {
 		t.Fatalf("metadata table loaded %d", len(metadataRoutes))
 	}
 	for id, r := range metadataRoutes {

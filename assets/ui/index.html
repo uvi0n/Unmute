@@ -343,7 +343,7 @@ button:disabled{cursor:default;opacity:.5}
         <button class="act" id="st-btn"></button>
       </div>
 
-      <div class="status" id="spotify" style="margin-top:-16px" title="Загрузка по запросу для 1 305 записей. Во время воспроизведения готовится следующий трек. При неоднозначном совпадении остаётся исходная запись.">
+      <div class="status" id="spotify" style="margin-top:-16px" title="Загрузка по запросу для 2 150 записей. Во время воспроизведения готовится следующий трек. При неоднозначном совпадении остаётся исходная запись.">
         <div class="dot" id="sp-dot"></div>
         <div class="txt"><div class="ttl">Spotify <span class="beta">БЕТА</span></div><div class="pth" id="spotify-status"></div></div>
         <button class="act" id="sp-auto" aria-label="Автоподмена Spotify"></button>
@@ -415,10 +415,17 @@ button:disabled{cursor:default;opacity:.5}
       <div class="group">
         <div class="label">Spotify Desktop</div>
         <div class="btns">
-          <button class="btn" data-act="setupSpotify" id="sp-repair">подключить заново</button>
+          <button class="btn" data-act="setupSpotify" id="sp-repair">исправить подключение</button>
           <button class="btn" data-act="removeSpotify" id="sp-remove">удалить расширение</button>
         </div>
         <div class="sub">Действие перезапустит Spotify. Для замены включите «Локальные файлы» в настройках Spotify.</div>
+      </div>
+      <div class="group">
+        <div class="label">Spotify · каталог и кэш</div>
+        <div class="sub" id="sp-summary"></div>
+        <div class="btns"><button class="btn" data-act="clearSpotifyCache" id="sp-clear">очистить кэш</button></div>
+        <div class="sub" id="sp-keep"></div>
+        <details><summary>Последние замены Spotify за сеанс</summary><div id="sp-recent" class="sub" style="white-space:pre-line"></div></details>
       </div>
       <div class="group">
         <div class="label">поведение</div>
@@ -686,7 +693,7 @@ function render() {
   // главная
   $('spotify').hidden = MAC;
   const spOn=!!s.settings.spotifyAuto, mode=s.spotifyMode||"offline";
-  const spMessages={offline:s.spotifyFound?"нет связи с расширением":"клиент не найден",error:"локальная связь недоступна",off:"автоподмена выключена",ready:"автоподмена включена",search:"готовлю замену…",queued:"замена подготовлена в очереди",played:"выбрана другая версия",missingLocal:"файл не готов · играет исходная",localRejected:"Spotify не открыл MP3",preparing:"загрузка файла…",limited:"автоподмена · только кнопки плеера",miss:"совпадения нет · исходная версия"};
+  const spMessages={sourceError:"ошибка загрузки или проверки MP3",indexing:"MP3 готов · проверьте локальные файлы Spotify",offline:s.spotifyFound?"нет связи с расширением":"клиент не найден",error:"локальная связь недоступна",off:"автоподмена выключена",ready:"автоподмена включена",search:"готовлю замену…",queued:"замена подготовлена в очереди",played:"выбрана другая версия",missingLocal:"файл не готов · играет исходная",localRejected:"Spotify не открыл MP3",preparing:"загрузка файла…",limited:"автоподмена · только кнопки плеера",miss:"совпадения нет · исходная версия"};
   const live=spOn && ["ready","search","queued","played","miss"].includes(mode);
   $('sp-dot').style.background=live?"var(--on)":mode==="error"||mode==="limited"?"var(--warn)":"var(--muted)";
   $('spotify-status').textContent=spOn&&mode==="off"?"включаю автоподмену…":!spOn&&mode!=="offline"&&mode!=="error"?spMessages.off:spMessages[mode]||spMessages.offline;
@@ -725,6 +732,11 @@ function render() {
 
   $('spotify-now-card').hidden = MAC;
   const spTrack = s.spotifyNowPlaying;
+  $('sp-summary').textContent = 'По ID — '+(s.spotifyExact??'…')+' · По метаданным — '+(s.spotifyConditional??'…')+' · MP3 в AutoCache — '+(s.spotifyCacheBytes>=0?(s.spotifyCacheBytes/1048576).toFixed(1)+' МиБ':'нет данных');
+  $('sp-clear').disabled=!!s.busy||!spTrack||!s.spotifyConnected||!(s.spotifyCacheBytes>0);
+  $('sp-keep').textContent=spTrack?'Сохраняются текущий и следующий треки, а также файлы, использованные за последнюю минуту.':'Для очистки откройте Spotify и выберите трек.';
+  $('sp-recent').textContent=s.spotifyRecent?.join('\n')||'Пока нет замен';
+
   const spEmpty = s.spotifyConnected ? 'ничего не играет' : s.spotifyFound ? 'Spotify не запущен или расширение не подключено' : 'Spotify не установлен';
   const spHTML = spTrack?.title
     ? `<div class="row">${cover(spTrack.artwork, 52)}<div class="meta"><div class="ttl ellipsis">${esc(spTrack.title)}</div><div class="art ellipsis">${esc(spTrack.artist||'')}${spTrack.playing ? '' : ' · пауза'}</div></div>${spTrack.replaced ? '<div class="swap"><div class="badge to">заменён Unmute</div></div>' : ''}</div>`

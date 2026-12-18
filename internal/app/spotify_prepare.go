@@ -137,9 +137,9 @@ func (a *App) spotifyPrepareHandler(w http.ResponseWriter, r *http.Request) {
 		wait(job.done)
 		return
 	}
-	if !job.failed.IsZero() && time.Since(job.failed) < 30*time.Second {
+	if !job.failed.IsZero() && time.Since(job.failed) < 3*time.Second {
 		spotifyPrepare.Unlock()
-		w.Header().Set("Retry-After", "30")
+		w.Header().Set("Retry-After", "3")
 		w.WriteHeader(http.StatusBadGateway)
 		return
 	}
@@ -218,7 +218,13 @@ func spotifyFetchSource(ctx context.Context, cli *http.Client, source spotifyPre
 	if v := audioVersions[parts[7]]; v != "" {
 		catalog += "?v=" + v
 	}
-	urls := []string{source.asset.url, catalog, base + "main" + path}
+	if source.pilot.bytes >= 2<<20 {
+		if raw, e := spotifyParts(ctx, cli, source); e == nil {
+			return spotifyNormalizedAudio(ctx, raw)
+		}
+	}
+	urls := []string{catalog, source.asset.url, base + "main" + path}
+	parent := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	type result struct {
@@ -232,7 +238,7 @@ func spotifyFetchSource(ctx context.Context, cli *http.Client, source spotifyPre
 				select {
 				case <-ctx.Done():
 					return
-				case <-time.After(time.Duration(i) * 650 * time.Millisecond):
+				case <-time.After(time.Duration(i) * 1800 * time.Millisecond):
 				}
 			}
 			b, e := spotifyFetchOne(ctx, cli, source, u)
@@ -246,13 +252,63 @@ func spotifyFetchSource(ctx context.Context, cli *http.Client, source spotifyPre
 			return nil, ctx.Err()
 		case r := <-ch:
 			if r.err == nil {
-				return r.body, nil
+				cancel()
+				return spotifyNormalizedAudio(parent, r.body)
 			}
 			last = r.err
 		}
 	}
 	return nil, last
 }
+
+// Assemble only verified byte ranges. Spotify sees one complete file after validation.
+func spotifyParts(parent context.Context, cli *http.Client, src spotifyPrepareSource) ([]byte, error) {
+	p := src.pilot
+	if p == nil || p.asset != src.asset || p.bytes < 1024 || p.bytes > spotifyAudioLimit || !spotifyGitOID.MatchString(p.blobOID) {
+		return nil, fmt.Errorf("invalid range source")
+	}
+	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+	defer cancel()
+	raw := make([]byte, p.bytes)
+	const count = 4
+	ch := make(chan error, count)
+	part := func(start, end int64) error {
+		req, e := http.NewRequestWithContext(ctx, http.MethodGet, src.asset.url, nil)
+		if e != nil {
+			return e
+		}
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end-1))
+		req.Header.Set("Accept-Encoding", "identity")
+		resp, e := cli.Do(req)
+		if e != nil {
+			return e
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusPartialContent || resp.Header.Get("Content-Range") != fmt.Sprintf("bytes %d-%d/%d", start, end-1, p.bytes) || (resp.ContentLength >= 0 && resp.ContentLength != end-start) {
+			return fmt.Errorf("range unavailable")
+		}
+		_, e = io.ReadFull(resp.Body, raw[start:end])
+		return e
+	}
+	for i := int64(0); i < count; i++ {
+		go func(i int64) { ch <- part(p.bytes*i/count, p.bytes*(i+1)/count) }(i)
+	}
+	var first error
+	for i := 0; i < count; i++ {
+		if e := <-ch; e != nil && first == nil {
+			first = e
+			cancel()
+		}
+	}
+	if first != nil {
+		return nil, first
+	}
+	if spotifyGitBlobOID(raw) != p.blobOID || (!spotifyPilotMP3(raw) && string(raw[4:8]) != "ftyp") {
+		return nil, fmt.Errorf("invalid assembled track")
+	}
+	return raw, nil
+}
+
 func spotifyFetchOne(ctx context.Context, cli *http.Client, source spotifyPrepareSource, endpoint string) ([]byte, error) {
 	asset := source.asset
 	limit := int64(spotifyAudioLimit)
@@ -281,8 +337,11 @@ func spotifyFetchOne(ctx context.Context, cli *http.Client, source spotifyPrepar
 		return nil, err
 	}
 	if source.pilot != nil {
-		if int64(len(raw)) != limit || spotifyGitBlobOID(raw) != source.pilot.blobOID || !spotifyPilotMP3(raw) {
-			return nil, fmt.Errorf("candidate Git object or MP3 verification failed")
+		if int64(len(raw)) != limit || spotifyGitBlobOID(raw) != source.pilot.blobOID {
+			return nil, fmt.Errorf("candidate Git object verification failed")
+		}
+		if !spotifyPilotMP3(raw) && (len(raw) < 1024 || string(raw[4:8]) != "ftyp") {
+			return nil, fmt.Errorf("unknown format")
 		}
 	} else if len(raw) < 10 || len(raw) > spotifyAudioLimit || fmt.Sprintf("%x", sha256.Sum256(raw)) != asset.sha {
 		return nil, fmt.Errorf("audio verification failed")

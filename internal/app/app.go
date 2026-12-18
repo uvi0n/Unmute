@@ -42,6 +42,7 @@ const (
 type App struct {
 	spotifyNow        *SpotifyNowPlayingView
 	spotifyNowAt      time.Time
+	spotifyRecent     []string
 	spotifySeen       time.Time
 	spotifyMode       string
 	spotifyBindFailed bool
@@ -602,6 +603,11 @@ type NowPlayingView struct {
 }
 
 type State struct {
+	SpotifyRecent      []string `json:"spotifyRecent"`
+	SpotifyCacheBytes  int64    `json:"spotifyCacheBytes"`
+	SpotifyExact       int      `json:"spotifyExact"`
+	SpotifyConditional int      `json:"spotifyConditional"`
+
 	SpotifyNowPlaying *SpotifyNowPlayingView `json:"spotifyNowPlaying"`
 	SpotifyConnected  bool                   `json:"spotifyConnected"`
 	SpotifyMode       string                 `json:"spotifyMode"`
@@ -668,12 +674,18 @@ func (a *App) Snapshot() State {
 		Update:          a.update,
 		Startup:         a.startup,
 	}
+	st.SpotifyRecent = append([]string(nil), a.spotifyRecent...)
 	st.SpotifyNowPlaying, st.SpotifyConnected = a.spotifyNowLocked(time.Now())
 	if np := a.nowPlaying; np != nil && st.Connected {
 		st.NowPlaying = &NowPlayingView{NowPlaying: *np, Replaced: np.Replaced}
 	}
 	a.mu.Unlock()
 
+	st.SpotifyCacheBytes = spotifyCacheUsage()
+	st.SpotifyExact = len(spotifyAssets) + len(spotifyPilotAssets)
+	if len(spotifyPilotAssets) > 0 {
+		st.SpotifyConditional = len(metadataRoutes)
+	}
 	st.Thanks = a.thanksView()
 	return st
 }

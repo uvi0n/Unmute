@@ -58,7 +58,7 @@ func (a *App) spotifyHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	mode := r.URL.Query().Get("mode")
 	switch mode {
-	case "off", "ready", "search", "queued", "played", "limited", "miss", "missingLocal", "localRejected", "preparing":
+	case "off", "ready", "search", "queued", "played", "limited", "miss", "missingLocal", "localRejected", "sourceError", "indexing", "preparing":
 	default:
 		w.WriteHeader(http.StatusBadRequest)
 		return

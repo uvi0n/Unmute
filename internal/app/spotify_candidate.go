@@ -15,7 +15,7 @@ import (
 
 const spotifyPilotMaxManifestBytes = 1024 << 10
 const spotifyPilotSourceManifest = "58dfe456713db1a8026f0a616a9eb7334a086ed3"
-const spotifyPilotMaxEntries = 1500
+const spotifyPilotMaxEntries = 2400
 
 var spotifyIDPattern = regexp.MustCompile("^[A-Za-z0-9]{22}$")
 var spotifyGitOID = regexp.MustCompile("^[0-9a-f]{40}$")
@@ -37,6 +37,7 @@ type spotifyPilotRow struct {
 	YandexID, SpotifyID, Bucket, Commit, BlobOID, Title, Artist string
 	Size                                                        int64
 	SourceDurationMs, SpotifyDurationMs                         int
+	CatalogMatch                                                bool
 }
 type spotifyPilotEntry struct {
 	asset     spotifyAsset
@@ -97,8 +98,8 @@ func parseSpotifyPilotManifest(raw []byte) (map[string]spotifyPilotEntry, error)
 			out[r.YandexID].spotifyID != "" || input[r.SpotifyID] || omitted[r.YandexID] {
 			return nil, fmt.Errorf("invalid or conflicting candidate")
 		}
-		if r.SourceDurationMs <= 0 || r.SourceDurationMs > 7200000 || r.SpotifyDurationMs <= 0 || r.SpotifyDurationMs > 7200000 ||
-			r.SpotifyDurationMs-r.SourceDurationMs > 400 || r.SourceDurationMs-r.SpotifyDurationMs > 400 {
+		if r.SourceDurationMs <= 0 || r.SourceDurationMs > 7200000 || (r.CatalogMatch && r.SpotifyDurationMs != 0) || (!r.CatalogMatch && (r.SpotifyDurationMs <= 0 || r.SpotifyDurationMs > 7200000 ||
+			r.SpotifyDurationMs-r.SourceDurationMs > 400 || r.SourceDurationMs-r.SpotifyDurationMs > 400)) {
 			return nil, fmt.Errorf("candidate duration disagreement")
 		}
 		file := spotifyPilotName(r.YandexID, r.BlobOID)

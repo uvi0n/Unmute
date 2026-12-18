@@ -316,6 +316,8 @@ func (w *Window) action(name string, arg json.RawMessage) error {
 		w.app.SetupYM()
 	case "setupSpotify":
 		w.app.SetupSpotify(false)
+	case "clearSpotifyCache":
+		w.app.ClearSpotifyCache()
 	case "removeSpotify":
 		w.app.SetupSpotify(true)
 	case "toggle":

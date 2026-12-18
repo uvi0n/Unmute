@@ -147,6 +147,15 @@ func (a *App) spotifyNowHandler(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	old, connected := a.spotifyNowLocked(now)
 	changed := !connected || (old == nil) != (in == nil) || (old != nil && in != nil && *old != *in)
+	if in != nil && in.Playing && in.Replaced && (old == nil || !old.Replaced || old.Title != in.Title || old.Artist != in.Artist || !old.Playing) {
+		label := in.Artist + " — " + in.Title
+		if len(a.spotifyRecent) == 0 || a.spotifyRecent[0] != label {
+			a.spotifyRecent = append([]string{label}, a.spotifyRecent...)
+			if len(a.spotifyRecent) > 8 {
+				a.spotifyRecent = a.spotifyRecent[:8]
+			}
+		}
+	}
 	a.spotifyNow = in
 	a.spotifyNowAt = now
 	a.mu.Unlock()

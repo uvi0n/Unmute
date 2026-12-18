@@ -23,7 +23,7 @@ type matchedRow struct {
 }
 
 var metadataRoutes = func() map[string]matchedRow {
-	if fmt.Sprintf("%x", sha256.Sum256(matchBytes)) != "55c30fa0c25b276f3e6a09a6ad1ff9095de0ba9ac1ef99808a4073b5a85b0bec" {
+	if fmt.Sprintf("%x", sha256.Sum256(matchBytes)) != "d92b9c894fc56fce9c3d948038dfe474c8250a9930774447f741b902713f96f7" {
 		return nil
 	}
 	var list []matchedRow

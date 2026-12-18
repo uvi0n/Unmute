@@ -12,7 +12,7 @@ import (
 var spotifyPilotManifestBytes []byte
 
 // The compact artifact is intentionally inert unless this developer-only tag is supplied.
-const spotifyPilotManifestSHA256 = "a5497cbe425556e3c5aca997fb03047cee49c59e98482a9b47dd9e398cd68398"
+const spotifyPilotManifestSHA256 = "a724ddba0dc0d0f514ea8d260ea148d677a815a358dc0298bf4acaa0a000059f"
 
 var spotifyPilotAssets = func() map[string]spotifyPilotEntry {
 	if fmt.Sprintf("%x", sha256.Sum256(spotifyPilotManifestBytes)) != spotifyPilotManifestSHA256 {

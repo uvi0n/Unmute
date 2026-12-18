@@ -23,8 +23,8 @@ func TestSpotifyPilotExactSelectionAndManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries, err := parseSpotifyPilotManifest(raw)
-	if err != nil || len(entries) != 1299 {
-		t.Fatalf("expected 1299 prepared candidates: count=%d, error=%v", len(entries), err)
+	if err != nil || len(entries) != 2144 {
+		t.Fatalf("expected 2144 prepared candidates: count=%d, error=%v", len(entries), err)
 	}
 	for _, entry := range entries {
 		if !strings.HasPrefix(entry.asset.url, "https://raw.githubusercontent.com/fcensor-data/FkCensorData_") || strings.Contains(entry.asset.url, "/main/") || entry.asset.sha != "" {
@@ -157,5 +157,46 @@ func TestSpotifyPilotPrepareCannotRunWithReplacementOff(t *testing.T) {
 		if w.Code != tc.status {
 			t.Fatal(fmt.Sprintf("%s returned %d, want %d", tc.q, w.Code, tc.status))
 		}
+	}
+}
+
+func TestSpotifyVerifiedParts(t *testing.T) {
+	frame := make([]byte, 417)
+	copy(frame, []byte{0xff, 0xfb, 0x90, 0x64})
+	sample := bytes.Repeat(frame, 7)
+	for _, mode := range []string{"valid", "corrupt", "wrong-offset", "no-range", "short"} {
+		t.Run(mode, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var i, j int
+				if _, e := fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-%d", &i, &j); e != nil || mode == "no-range" {
+					w.WriteHeader(200)
+					return
+				}
+				b := append([]byte(nil), sample[i:j+1]...)
+				if mode == "wrong-offset" {
+					i++
+				}
+				if mode == "corrupt" {
+					b[0] ^= 1
+				}
+				if mode == "short" {
+					b = b[:len(b)-1]
+				}
+				w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", i, j, len(sample)))
+				w.WriteHeader(206)
+				_, _ = w.Write(b)
+			}))
+			defer srv.Close()
+			a := spotifyAsset{url: srv.URL}
+			src := spotifyPrepareSource{asset: a, pilot: &spotifyPilotEntry{asset: a, bytes: int64(len(sample)), blobOID: spotifyGitBlobOID(sample)}}
+			data, e := spotifyParts(context.Background(), srv.Client(), src)
+			if mode == "valid" {
+				if e != nil || !bytes.Equal(data, sample) {
+					t.Fatal(e)
+				}
+			} else if e == nil || data != nil {
+				t.Fatal("invalid parts accepted")
+			}
+		})
 	}
 }

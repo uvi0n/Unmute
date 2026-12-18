@@ -23,7 +23,7 @@ import (
 //go:embed unmute-spotify.js
 var extensionJS []byte
 
-const extFile = "unmute-spotify-250.js"
+const extFile = "unmute-spotify-256.js"
 const cliURL = "https://github.com/spicetify/cli/releases/download/v2.46.7/spicetify-2.46.7-windows-x64.zip"
 const zipSHA = "c5a723d31eae529ba13f6922a7a027124238c7f3da7edd182a73eab03c447e9e"
 const cliSHA = "de7db28c1dc2fd7d4c0ecdfd8f2eaa5809d677c86628c7ae290d3c11af000cf6"
@@ -98,7 +98,24 @@ func cliInstall(ctx context.Context) (string, error) {
 	if e = unpackCLI(raw, tmp); e != nil {
 		return "", e
 	}
+	backup := ""
+	if info, err := os.Lstat(dir); err == nil {
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("проверьте папку Spicetify")
+		}
+		backup = tmp + "-previous"
+		if e = os.Rename(dir, backup); e != nil {
+			return "", fmt.Errorf("закройте Spicetify и повторите восстановление")
+		}
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
 	if e = os.Rename(tmp, dir); e != nil {
+		if backup != "" {
+			if err := os.Rename(backup, dir); err != nil {
+				return "", fmt.Errorf("резервная копия Spicetify сохранена в %s", backup)
+			}
+		}
 		return "", fmt.Errorf("не удалось установить Spicetify. Проверьте папку %s", dir)
 	}
 	b, e := os.ReadFile(exe)

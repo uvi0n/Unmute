@@ -1,0 +1,51 @@
+const {chromium}=require("playwright"),assert=require("node:assert/strict");
+(async()=>{
+ const browser=await chromium.launch({channel:"msedge",headless:true});
+ try {
+ const p=await browser.newPage({viewport:{width:1100,height:800}});
+ const errors=[];p.on("pageerror",e=>errors.push(e.message));
+ await p.route(/^https?:/,r=>r.abort());
+ await p.setContent('<style>body{background:#121212;color:white;font:16px Arial}a{color:white}#scroll{height:170px;width:540px;overflow:auto}aside{width:300px;position:absolute;right:4px;top:10px}.main-nowPlayingView-coverArtContainer{height:180px}</style><main><div id="scroll"><div style="height:86px"></div><section><a href="https://xpui.app.spotify.com/album/0Ti0RmESf645wZa5xZCUmt">Почему ты еще не фанат?</a><button aria-label="Слушать сингл">▶</button></section><div style="height:500px"></div></div></main><div data-testid="now-playing-widget-v2"><div data-testid="cover-art-container"></div><div data-testid="context-item-info-title">Почему ты еще не фанат?</div></div><aside data-npv-root><div class="main-nowPlayingView-headerText">Добавленные файлы</div><div class="main-nowPlayingView-coverArtContainer"></div><div class="main-nowPlayingView-contextItemInfo">Почему ты еще не фанат?</div><div id="queue">Очередь</div></aside>');
+ await p.evaluate(()=>{
+  window.from='spotify:track:2tXrCbOeJvVHvUvLFzxYh1';
+  window.uri="spotify:local:"+[encodeURIComponent("Серега Пират"),"Unmute+FkCensor+79932386",encodeURIComponent("Почему ты еще не фанат?"),"163"].join(":");
+  window.fail=true;window.pos=12000;window.calls=[];window.hold=false;window.playing=false;
+  window.fetch=async u=>{if(fail&&u.includes('/prepare'))return {status:404};if(hold&&u.includes('/prepare'))await new Promise(r=>window.finish=r);return {ok:true,status:204,json:async()=>({protocol:1,enabled:true})}};
+  const Player={data:{item:{uri:from}},isPlaying:()=>playing,getDuration:()=>163711,seek:v=>{pos=v;calls.push(v)},getProgress:()=>pos,pause:()=>playing=false,playUri(){}};
+  window.Spicetify={Player,showNotification(){},GraphQL:{Definitions:{getTrack:1,queryTrackCreditsGroupedModal:2},Request:async()=>({data:{trackUnion:{uri:from,name:'Название',albumOfTrack:{name:'Альбом'},creditsTrait:{contributors:{items:[{name:'Тестовый автор',role:'Автор музыки'}]}}}}})},CosmosAsync:{get:async()=>({lyrics:{syncType:'LINE_SYNCED',lines:[{words:"A",startTimeMs:0},{words:"B",startTimeMs:13000}]}})},Platform:{PlayerAPI:{play:async (ctx,src,opts)=>{calls.push(opts.positionMs??0);Player.data.item.uri=ctx.pages[0].items[0].uri;playing=true;pos=0}},LocalFilesAPI:{getTracks:async()=>[{uri}]},History:{location:{pathname:"/artist/5IS4dQ9lDW01IY1buR7bW7/discography/all"}}}};
+ });
+ await p.addScriptTag({path:"internal/app/unmute-spotify.js"});
+ p.setDefaultTimeout(4500);
+ await p.waitForTimeout(1100);
+ assert.equal(await p.locator('#um-retry').count(),0);
+ await p.evaluate(()=>playing=true);
+ await p.waitForSelector("#um-retry");
+ await p.evaluate(()=>{playing=false;fail=false});
+ const delta=()=>p.evaluate(()=>document.querySelector('.um-catalog-star').getBoundingClientRect().top-document.querySelector('a').getBoundingClientRect().top);
+ const a=await delta();await p.evaluate(()=>document.querySelector('#scroll').scrollTop=72);assert.equal(await delta(),a);
+ await p.evaluate(()=>hold=true);await p.click('#um-retry');await p.waitForFunction(()=>!!window.finish);
+ await p.evaluate(()=>{pos=15250;hold=false;finish()});
+ await p.waitForSelector("#um-details");
+ assert.deepEqual(await p.evaluate(()=>calls),[15250,15250]);
+ assert.equal(await p.evaluate(()=>playing),false);
+ assert.match(await p.innerText("#um-details"),/Тестовый автор/);
+ assert.equal(await p.innerText(".um-lines .current"),"B");
+ assert.match(await p.getAttribute(".um-sleeve","src"),/288eb13a8d6a288b50a00b5b/);
+ await p.evaluate(()=>{Spicetify.Player.data.item.uri=from;window.finish=null;hold=true;playing=true;pos=21000});
+ await p.waitForFunction(()=>!!window.finish);
+ assert.equal(await p.locator("#um-retry").count(),0);
+ await p.evaluate(()=>{pos=22222;hold=false;finish()});
+ await p.waitForFunction(()=>Spicetify.Player.data.item.uri===uri);
+ assert.deepEqual(await p.evaluate(()=>calls),[15250,15250,22222,22222]);
+ await p.waitForTimeout(1100);
+ await p.evaluate(()=>{Spicetify.Player.data.item.uri=from;window.finish=null;hold=true;playing=true});
+ await p.waitForFunction(()=>!!window.finish);
+ await p.evaluate(()=>{Spicetify.Player.data.item.uri="spotify:track:"+"z".repeat(22);hold=false;finish()});
+ await p.waitForTimeout(150);assert.deepEqual(await p.evaluate(()=>calls),[15250,15250,22222,22222]);
+ assert.equal(await p.locator('#um-details').count(),0);
+ await p.click('main button');await p.waitForFunction(()=>Spicetify.Player.data.item.uri===uri);
+ assert.equal(await p.locator("#queue").count(),1);
+ assert.deepEqual(errors,[]);
+ console.log("PASS automatic handover, error-only retry, single Play, anchored star, latest position, pause, stale request, cover, lyrics, credits, cleanup");
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

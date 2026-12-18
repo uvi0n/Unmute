@@ -76,6 +76,9 @@ func TestSpotifyNowLocalVolatileSnapshot(t *testing.T) {
 		t.Fatal("snapshot aliased session pointer")
 	}
 	post("POST", route, spotifyAddr, origin, "application/json", body, 204)
+	if len(a.Snapshot().SpotifyRecent) != 1 {
+		t.Fatal("duplicate or missing replacement")
+	}
 	if changed != 1 {
 		t.Fatalf("unchanged heartbeat pushed UI %d times", changed)
 	}
