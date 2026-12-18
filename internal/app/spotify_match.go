@@ -77,7 +77,7 @@ func matchSource(query string) (string, spotifyPrepareSource, bool) {
 			return "", zero, false
 		}
 	}
-	asset := spotifyAsset{file: spotifyPilotName(r.ID, r.OID), url: "https://raw.githubusercontent.com/fcensor-data/" + r.Bucket + "/" + r.Commit + "/tracks/" + r.ID, title: r.Labels[0], artist: r.Labels[1], album: "Unmute FkCensor " + r.ID}
+	asset := spotifyAsset{file: spotifyPilotName(r.ID, r.OID), url: "https://raw.githubusercontent.com/fcensor-data/" + r.Bucket + "/" + r.Commit + "/tracks/" + r.ID, title: r.Labels[0], artist: r.Labels[1], album: "Unmute " + r.ID}
 	entry := spotifyPilotEntry{asset: asset, spotifyID: sp, bytes: r.Size, blobOID: r.OID}
 	return r.ID, spotifyPrepareSource{asset: asset, pilot: &entry}, true
 }

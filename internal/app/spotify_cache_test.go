@@ -151,3 +151,66 @@ func TestIdleCacheCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSpotifySavedSurvivesPrune(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows identity")
+	}
+	root := t.TempDir()
+	id := "144098514"
+	asset := spotifyAssets[id]
+	now := time.Now()
+	if spotifySaveLocal(root, id, asset) == nil {
+		t.Fatal("missing saved")
+	}
+	if err := spotifyStoreManaged(root, id, asset, []byte(strings.Repeat("audio", 100)), now, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := spotifySaveLocal(root, id, asset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := filepath.Join(root, spotifyCacheFolder)
+	for _, idle := range []bool{false, true} {
+		spotifyManaged.Lock()
+		err := spotifyPrune(dir, "", 20, now.Add(90*time.Hour), nil, true, 1, 1024, idle)
+		spotifyManaged.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ok, e := spotifyManagedVerifiedReady(root, id, asset, now); !ok || e != nil || !spotifyIsSaved(root, asset.file) {
+			t.Fatal("lost saved track", e)
+		}
+	}
+}
+
+func TestMissingProofRecovery(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows identity")
+	}
+	root := t.TempDir()
+	id := "144098514"
+	asset := spotifyAssets[id]
+	dir, e := spotifyCacheDirectory(root, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	data := []byte(strings.Repeat("track", 100))
+	if e = os.WriteFile(filepath.Join(dir, asset.file), data, 0600); e != nil {
+		t.Fatal(e)
+	}
+	now := time.Now()
+	if e = spotifyStoreManaged(root, id, asset, []byte("different"), now, nil, false); e == nil {
+		t.Fatal("adopted different bytes")
+	}
+	if e = spotifyStoreManaged(root, id, asset, data, now, nil, false); e != nil {
+		t.Fatal(e)
+	}
+	spotifyManaged.Lock()
+	e = spotifyPrune(dir, "", 0, now.Add(time.Hour), nil, true, 5, spotifyOwnedMaxBytes, true)
+	spotifyManaged.Unlock()
+	if ok, err := spotifyManagedVerifiedReady(root, id, asset, now); !ok || err != nil || e != nil {
+		t.Fatal("lost file", err, e)
+	}
+}

@@ -1,6 +1,6 @@
-# Установка Unmute 2.6.0
+# Установка Unmute 2.6.2
 
-[![Скачать Unmute](images/download.svg)](https://github.com/uvi0n/Unmute/releases/download/v2.6.0/Unmute-Setup.exe)
+[![Скачать Unmute](images/download.svg)](https://github.com/uvi0n/Unmute/releases/download/v2.6.2/Unmute-Setup.exe)
 
 1. На Windows 10 или 11 x64 откройте **Unmute-Setup.exe**. Если Unmute уже работает, выйдите из него через трей.
 2. Нажмите **Установить**. По умолчанию появится ярлык на рабочем столе и откроется приложение.
@@ -20,7 +20,7 @@ Unmute ищет настольный клиент и применяет патч
 
 ### Компоненты Windows
 
-Для автоматической установки отсутствующих плееров нужен [WinGet](https://learn.microsoft.com/windows/package-manager/winget/). Для интерфейса нужен [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). При отсутствии этих компонентов потребуется установить их отдельно. Установщик Unmute не подписан. Сравнить хеш файла с [контрольными суммами релиза](https://github.com/uvi0n/Unmute/releases/download/v2.6.0/SHA256SUMS.txt) можно в PowerShell в папке загрузки.
+Для автоматической установки отсутствующих плееров нужен [WinGet](https://learn.microsoft.com/windows/package-manager/winget/). Для интерфейса нужен [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). При отсутствии этих компонентов потребуется установить их отдельно. Установщик Unmute не подписан. Сравнить хеш файла с [контрольными суммами релиза](https://github.com/uvi0n/Unmute/releases/download/v2.6.2/SHA256SUMS.txt) можно в PowerShell в папке загрузки.
 
 ```powershell
 Get-FileHash .\Unmute-Setup.exe -Algorithm SHA256

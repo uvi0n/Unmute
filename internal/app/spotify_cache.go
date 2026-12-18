@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -31,9 +32,10 @@ func spotifyCacheUsage() int64 {
 	if err != nil {
 		return -1
 	}
+	saved := spotifySavedNames(files)
 	var total int64
 	for _, f := range files {
-		if !strings.HasSuffix(strings.ToLower(f.Name()), ".mp3") {
+		if saved[f.Name()] || !strings.HasSuffix(strings.ToLower(f.Name()), ".mp3") {
 			continue
 		}
 		if info, e := f.Info(); e == nil && info.Mode().IsRegular() {
@@ -82,6 +84,7 @@ type spotifyFileIdentity struct {
 	Size    uint64
 }
 type spotifyCacheOwnership struct {
+	External                        bool `json:",omitempty"`
 	Version                         int
 	ID, File, Title, Artist, SHA256 string
 	Identity                        spotifyFileIdentity
@@ -103,7 +106,7 @@ var cacheHash = regexp.MustCompile("^[0-9a-f]{64}$")
 
 func validSpotifyManagedName(id, file string) bool {
 	return cacheID.MatchString(id) && len(file) < 145 && filepath.Base(file) == file &&
-		!strings.ContainsAny(file, "/\\:*?<>|\"") && strings.HasSuffix(file, " ("+id+").mp3")
+		!strings.ContainsAny(file, "/\\:*?<>|\"") && (file == "Unmute "+id+".mp3" || strings.HasSuffix(file, " ("+id+").mp3"))
 }
 func spotifyCacheDirectory(root string, create bool) (string, error) {
 	if !filepath.IsAbs(root) || filepath.Clean(root) != root {
@@ -152,11 +155,14 @@ func spotifyManagedReady(root, id, file string, now time.Time) (bool, error) {
 
 // The pilot never treats a manually placed or changed file as a verified remote object.
 func spotifyManagedVerifiedReady(root, id string, asset spotifyAsset, now time.Time) (bool, error) {
-	if !validSpotifyManagedName(id, asset.file) {
-		return false, fmt.Errorf("unsafe replacement filename")
-	}
 	spotifyManaged.Lock()
 	defer spotifyManaged.Unlock()
+	return spotifyVerifiedLocked(root, id, asset, now)
+}
+func spotifyVerifiedLocked(root, id string, asset spotifyAsset, now time.Time) (bool, error) {
+	if !validSpotifyManagedName(id, asset.file) {
+		return false, fmt.Errorf("unsafe filename")
+	}
 	path, err := spotifyCacheDirectory(root, false)
 	if os.IsNotExist(err) {
 		return false, nil
@@ -170,6 +176,9 @@ func spotifyManagedVerifiedReady(root, id string, asset spotifyAsset, now time.T
 	}
 	owner, err := spotifyLoadCacheRecord(path, id, asset.file)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
 		return false, fmt.Errorf("candidate file lacks ownership proof")
 	}
 	target := filepath.Join(path, asset.file)
@@ -232,11 +241,11 @@ func spotifyListCache(dir string) ([]os.DirEntry, error) {
 		return nil, err
 	}
 	defer d.Close()
-	rows, err := d.ReadDir(513)
+	rows, err := d.ReadDir(16385)
 	if err != nil && err != io.EOF {
 		return nil, err
 	}
-	if len(rows) > 512 {
+	if len(rows) > 16384 {
 		return nil, fmt.Errorf("cache has too many entries")
 	}
 	return rows, nil
@@ -258,6 +267,7 @@ func spotifyPrune(dir, id string, incoming int64, now time.Time, current *Spotif
 	if err != nil {
 		return err
 	}
+	saved := spotifySavedNames(rows)
 	var size int64
 	var count int
 	var eligible []spotifyCacheOwnerProof
@@ -268,6 +278,9 @@ func spotifyPrune(dir, id string, incoming int64, now time.Time, current *Spotif
 	}
 	for _, entry := range rows {
 		file := entry.Name()
+		if saved[file] {
+			continue
+		}
 		if !strings.HasSuffix(strings.ToLower(file), ".mp3") && !(strings.HasPrefix(file, ".unmute-partial-") && strings.HasSuffix(file, ".tmp")) {
 			continue
 		}
@@ -283,16 +296,19 @@ func spotifyPrune(dir, id string, incoming int64, now time.Time, current *Spotif
 		if !connected {
 			continue
 		}
-		start := strings.LastIndex(file, " (")
-		if start < 0 || len(file) < start+8 || !strings.HasSuffix(file, ").mp3") {
-			continue
+		ownedID := strings.TrimSuffix(strings.TrimPrefix(file, "Unmute "), ".mp3")
+		if !cacheID.MatchString(ownedID) || file != "Unmute "+ownedID+".mp3" {
+			start := strings.LastIndex(file, " (")
+			if start < 0 || len(file) < start+8 || !strings.HasSuffix(file, ").mp3") {
+				continue
+			}
+			ownedID = file[start+2 : len(file)-5]
 		}
-		ownedID := file[start+2 : len(file)-5]
 		if ownedID == id {
 			continue
 		}
 		p, err := spotifyLoadCacheRecord(dir, ownedID, file)
-		if err != nil || p.record.Identity.Size != uint64(info.Size()) {
+		if err != nil || p.record.External || p.record.Identity.Size != uint64(info.Size()) {
 			continue
 		}
 		path := filepath.Join(dir, file)
@@ -381,37 +397,99 @@ func spotifyStoreManaged(root, id string, asset spotifyAsset, tagged []byte, now
 	if err != nil {
 		return err
 	}
-	if exists, err := spotifyCacheFile(dir, asset.file); exists || err != nil {
+	exists, err := spotifyCacheFile(dir, asset.file)
+	if err != nil {
 		return err
 	}
-	if err = spotifyCacheMakeRoom(dir, id, int64(len(tagged)), now, current, connected, spotifyOwnedMaxFiles, spotifyOwnedMaxBytes); err != nil {
-		return err
-	}
-	identity, created, err := spotifyAtomicCreated(dir, asset.file, tagged)
-	if err != nil || !created {
-		return err
+	var identity spotifyFileIdentity
+	if !exists {
+		if err = spotifyCacheMakeRoom(dir, id, int64(len(tagged)), now, current, connected, spotifyOwnedMaxFiles, spotifyOwnedMaxBytes); err != nil {
+			return err
+		}
+		var created bool
+		identity, created, err = spotifyAtomicCreated(dir, asset.file, tagged)
+		if err != nil {
+			return err
+		}
+		if !created {
+			return fmt.Errorf("cache target changed")
+		}
 	}
 	if spotifyManaged.leases == nil {
 		spotifyManaged.leases = make(map[string]time.Time)
 	}
 	path := filepath.Join(dir, asset.file)
 	spotifyManaged.leases[path] = now.Add(spotifyOwnedLease)
-	if identity.Index == 0 {
-		return nil
-	} // No reliable ownership fingerprint: do not claim or evict.
 	f, actual, err := spotifyOpenOwned(path, false)
 	if err != nil {
-		return nil
+		return err
 	}
-	_ = f.Close()
-	if actual != identity {
-		return nil
+	defer f.Close()
+	if exists {
+		// Recover missing metadata only for an exact match. Never evict a pre-existing file.
+		h := sha256.New()
+		sum := sha256.Sum256(tagged)
+		if _, err = io.Copy(h, io.LimitReader(f, int64(len(tagged))+1)); err != nil || !bytes.Equal(h.Sum(nil), sum[:]) {
+			return fmt.Errorf("unrecognized existing file")
+		}
+	} else {
+		// NTFS can restore a previous creation timestamp when a filename is reused.
+		identity.Created = actual.Created
+		if identity.Index == 0 || actual != identity {
+			return fmt.Errorf("published file identity changed")
+		}
 	}
-	record := spotifyCacheOwnership{Version: 1, ID: id, File: asset.file, Title: asset.title, Artist: asset.artist,
+	identity = actual
+	record := spotifyCacheOwnership{External: exists, Version: 1, ID: id, File: asset.file, Title: asset.title, Artist: asset.artist,
 		SHA256: fmt.Sprintf("%x", sha256.Sum256(tagged)), Identity: identity, Created: now.UTC()}
 	payload, err := json.Marshal(record)
-	if err == nil {
-		_, _, _ = spotifyAtomicCreated(dir, spotifyCacheRecordName(asset.file), payload)
+	if err != nil {
+		return err
+	}
+	_, created, e := spotifyAtomicCreated(dir, spotifyCacheRecordName(asset.file), payload)
+	if e != nil {
+		return e
+	}
+	if !created {
+		return fmt.Errorf("ownership record already exists")
 	}
 	return nil
+}
+
+// A persistent sidecar keeps the indexed URI and audio bytes unchanged.
+const spotifySavedPrefix = ".unmute-saved-"
+
+func spotifySavedNames(rows []os.DirEntry) map[string]bool {
+	out := map[string]bool{}
+	for _, r := range rows {
+		if strings.HasPrefix(r.Name(), spotifySavedPrefix) && strings.HasSuffix(r.Name(), ".keep") && r.Type().IsRegular() {
+			out[strings.TrimSuffix(strings.TrimPrefix(r.Name(), spotifySavedPrefix), ".keep")] = true
+		}
+	}
+	return out
+}
+func spotifyIsSaved(root, file string) bool {
+	d, e := spotifyCacheDirectory(root, false)
+	if e != nil {
+		return false
+	}
+	i, e := os.Lstat(filepath.Join(d, spotifySavedPrefix+file+".keep"))
+	return e == nil && i.Mode().IsRegular()
+}
+func spotifySaveLocal(root, id string, asset spotifyAsset) error {
+	spotifyManaged.Lock()
+	defer spotifyManaged.Unlock()
+	ok, e := spotifyVerifiedLocked(root, id, asset, time.Now())
+	if e != nil {
+		return e
+	}
+	if !ok {
+		return fmt.Errorf("local track missing")
+	}
+	dir, e := spotifyCacheDirectory(root, false)
+	if e != nil {
+		return e
+	}
+	_, _, e = spotifyAtomicCreated(dir, spotifySavedPrefix+asset.file+".keep", []byte(id))
+	return e
 }

@@ -23,12 +23,12 @@ type spotifyAsset struct{ file, url, sha, title, artist, album string }
 // Only sources individually checked against the public catalog are eligible.
 // IDs or URLs supplied by a client can never add to or modify this allowlist.
 var spotifyAssets = map[string]spotifyAsset{
-	"109080145": {"Serega Pirat - Shizoid (109080145).mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_22/refs/heads/main/tracks/109080145?v=1796837623", "f755ace08b487bdaa3e79e496ed8305fba807124906ba007177154256902e0de", "Шизоид", "Серега Пират", "Unmute FkCensor 109080145"},
-	"144098512": {"9mice - famous (144098512).mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_03/refs/heads/main/tracks/144098512?v=1796677350", "a9c6f85410d8746a2fed137a9dc85b79455b45fed1fb19fdef8cfc1c51be37f0", "famous", "9mice", "Unmute FkCensor 144098512"},
-	"144098513": {"9mice - humble (144098513).mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_10/refs/heads/main/tracks/144098513", "fbc62defdbec4b5467b41211f7e85de3f8533cb022abd6a8ac29a90ba21fb2e1", "humble", "9mice", "Unmute FkCensor 144098513"},
-	"144098514": {"9mice - dry lips freestyle (144098514).mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_02/refs/heads/main/tracks/144098514", "3ffa20ced264409cfc9d0891b1f637fb2ae582760349f3c0507369762aef42f5", "dry lips freestyle", "9mice", "Unmute FkCensor 144098514"},
-	"123382745": {"Serega Pirat - V etoy trave (123382745).mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_01/refs/heads/main/tracks/123382745", "b5be447c8a8e22fd7c2eeef45adb1c0917c819bf117d353570b7bfbd62df97df", "В этой траве", "Серега Пират", "Unmute FkCensor 123382745"},
-	"125996700": {"9mice - Narcotic (125996700).mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_02/refs/heads/main/tracks/125996700?v=1796332323", "db1eee264c357b8a5ae72c9626724dd7c35f53501c9ae083d1a795451e6ec8ef", "Narcotic", "9mice", "Narcotic"},
+	"109080145": {"Unmute 109080145.mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_22/refs/heads/main/tracks/109080145?v=1796837623", "f755ace08b487bdaa3e79e496ed8305fba807124906ba007177154256902e0de", "Шизоид", "Серега Пират", "Unmute 109080145"},
+	"144098512": {"Unmute 144098512.mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_03/refs/heads/main/tracks/144098512?v=1796677350", "a9c6f85410d8746a2fed137a9dc85b79455b45fed1fb19fdef8cfc1c51be37f0", "famous", "9mice", "Unmute 144098512"},
+	"144098513": {"Unmute 144098513.mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_10/refs/heads/main/tracks/144098513", "fbc62defdbec4b5467b41211f7e85de3f8533cb022abd6a8ac29a90ba21fb2e1", "humble", "9mice", "Unmute 144098513"},
+	"144098514": {"Unmute 144098514.mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_02/refs/heads/main/tracks/144098514", "3ffa20ced264409cfc9d0891b1f637fb2ae582760349f3c0507369762aef42f5", "dry lips freestyle", "9mice", "Unmute 144098514"},
+	"123382745": {"Unmute 123382745.mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_01/refs/heads/main/tracks/123382745", "b5be447c8a8e22fd7c2eeef45adb1c0917c819bf117d353570b7bfbd62df97df", "В этой траве", "Серега Пират", "Unmute 123382745"},
+	"125996700": {"Unmute 125996700.mp3", "https://raw.githubusercontent.com/fcensor-data/FkCensorData_02/refs/heads/main/tracks/125996700?v=1796332323", "db1eee264c357b8a5ae72c9626724dd7c35f53501c9ae083d1a795451e6ec8ef", "Narcotic", "9mice", "Unmute 125996700"},
 }
 
 type spotifyPrepareJob struct {
@@ -101,8 +101,22 @@ func (a *App) spotifyPrepareHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
+	save := r.URL.Path == "/v1/spotify/save"
+	ready := func() {
+		if save {
+			if err := spotifySaveLocal(dir, id, source.asset); err != nil {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+		}
+		if spotifyIsSaved(dir, source.asset.file) {
+			w.Header().Set("Access-Control-Expose-Headers", "X-Unmute-Saved")
+			w.Header().Set("X-Unmute-Saved", "1")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
 	var exists bool
-	if source.pilot != nil {
+	if save || source.pilot != nil {
 		exists, err = spotifyManagedVerifiedReady(dir, id, source.asset, time.Now())
 	} else {
 		exists, err = spotifyCacheFile(dir, source.asset.file)
@@ -115,7 +129,7 @@ func (a *App) spotifyPrepareHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if exists {
-		w.WriteHeader(http.StatusNoContent)
+		ready()
 		return
 	}
 	spotifyPrepare.Lock()
@@ -132,7 +146,7 @@ func (a *App) spotifyPrepareHandler(w http.ResponseWriter, r *http.Request) {
 			if failed {
 				w.WriteHeader(http.StatusBadGateway)
 			} else {
-				w.WriteHeader(http.StatusNoContent)
+				ready()
 			}
 		case <-time.After(1200 * time.Millisecond):
 			w.WriteHeader(http.StatusAccepted)
@@ -358,6 +372,7 @@ func spotifyFetchOne(ctx context.Context, cli *http.Client, source spotifyPrepar
 }
 
 func spotifyTagAsset(raw []byte, asset spotifyAsset) ([]byte, error) {
+	raw = spotifyTrimDuplicateInfo(raw)
 	// Rebuild only the ID3 header; leave the MP3 frames byte-for-byte unchanged.
 	if len(raw) < 10 {
 		return nil, fmt.Errorf("short audio")

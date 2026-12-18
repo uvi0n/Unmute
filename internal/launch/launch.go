@@ -134,9 +134,8 @@ func Run(o Options) {
 		switch {
 		case !startHidden:
 			win.Show()
-		case app.PatchProblem(a.PatchState()):
-			// автозапуск, но патч слетел или устарел — зовём, не мешая
-			win.ShowMinimized()
+		case a.StartupRepairNeeded():
+			win.Show()
 		}
 	}, func() {
 		win.Close()

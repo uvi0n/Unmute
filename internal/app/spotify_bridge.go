@@ -23,7 +23,7 @@ func (a *App) spotifyModeLocked() string {
 // Loopback only: switch state and preparation of fixed, verified local files.
 func (a *App) spotifyHandler(w http.ResponseWriter, r *http.Request) {
 	origin := r.Header.Get("Origin")
-	if r.Host != spotifyAddr || (r.URL.Path != "/v1/spotify" && r.URL.Path != "/v1/spotify/prepare" && r.URL.Path != "/v1/spotify/now") || (origin != "https://xpui.app.spotify.com" && origin != "https://open.spotify.com") {
+	if r.Host != spotifyAddr || (r.URL.Path != "/v1/spotify" && r.URL.Path != "/v1/spotify/save" && r.URL.Path != "/v1/spotify/prepare" && r.URL.Path != "/v1/spotify/now") || (origin != "https://xpui.app.spotify.com" && origin != "https://open.spotify.com") {
 		http.NotFound(w, r)
 		return
 	}
@@ -38,7 +38,7 @@ func (a *App) spotifyHandler(w http.ResponseWriter, r *http.Request) {
 		a.spotifyNowHandler(w, r)
 		return
 	}
-	if r.URL.Path == "/v1/spotify/prepare" {
+	if r.URL.Path == "/v1/spotify/prepare" || r.URL.Path == "/v1/spotify/save" {
 		if origin != "https://xpui.app.spotify.com" {
 			http.NotFound(w, r)
 			return

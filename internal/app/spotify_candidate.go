@@ -61,7 +61,7 @@ func validSpotifyPilotLabel(value string) bool {
 	}
 	return true
 }
-func spotifyPilotName(id, oid string) string { return "Unmute Pilot " + oid[:12] + " (" + id + ").mp3" }
+func spotifyPilotName(id, oid string) string { return "Unmute " + id + ".mp3" }
 
 func parseSpotifyPilotManifest(raw []byte) (map[string]spotifyPilotEntry, error) {
 	if len(raw) == 0 || len(raw) > spotifyPilotMaxManifestBytes {
@@ -109,7 +109,7 @@ func parseSpotifyPilotManifest(raw []byte) (map[string]spotifyPilotEntry, error)
 		input[r.SpotifyID] = true
 		out[r.YandexID] = spotifyPilotEntry{spotifyID: r.SpotifyID, blobOID: r.BlobOID, bytes: r.Size, asset: spotifyAsset{
 			file: file, url: "https://raw.githubusercontent.com/fcensor-data/" + r.Bucket + "/" + r.Commit + "/tracks/" + r.YandexID,
-			title: r.Title, artist: r.Artist, album: "Unmute FkCensor " + r.YandexID,
+			title: r.Title, artist: r.Artist, album: "Unmute " + r.YandexID,
 		}}
 	}
 	return out, nil
@@ -144,7 +144,41 @@ func spotifyChooseSource(rawQuery string, pilot map[string]spotifyPilotEntry) (s
 }
 
 // After Git verification, require at least two valid consecutive MPEG Layer III frames.
+// Some exports prepend a second ID3 + MPEG Info header. Never skip audio frames.
+func spotifyTrimDuplicateInfo(raw []byte) []byte {
+	info := func(b []byte) (int, int) {
+		if len(b) < 10 || string(b[:3]) != "ID3" || (b[3] != 3 && b[3] != 4) {
+			return 0, 0
+		}
+		off := 10
+		for i, v := range b[6:10] {
+			if v > 127 {
+				return 0, 0
+			}
+			off += int(v) << uint(7*(3-i))
+		}
+		if b[3] == 4 && b[5]&16 != 0 {
+			off += 10
+		}
+		if off > len(b)-40 || string(b[off+36:off+40]) != "Info" {
+			return 0, 0
+		}
+		n, rate := spotifyMPEGFrame(b[off:])
+		if n < 40 || n > len(b)-off {
+			return 0, 0
+		}
+		return off + n, rate
+	}
+	if n, r := info(raw); n > 0 {
+		if m, q := info(raw[n:]); m > 0 && q == r {
+			return raw[n:]
+		}
+	}
+	return raw
+}
+
 func spotifyPilotMP3(audio []byte) bool {
+	audio = spotifyTrimDuplicateInfo(audio)
 	if len(audio) < 1024 {
 		return false
 	}

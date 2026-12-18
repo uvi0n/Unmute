@@ -23,7 +23,7 @@ import (
 //go:embed unmute-spotify.js
 var extensionJS []byte
 
-const extFile = "unmute-spotify-260.js"
+const extFile = "unmute-spotify-262.js"
 const cliURL = "https://github.com/spicetify/cli/releases/download/v2.46.7/spicetify-2.46.7-windows-x64.zip"
 const zipSHA = "c5a723d31eae529ba13f6922a7a027124238c7f3da7edd182a73eab03c447e9e"
 const cliSHA = "de7db28c1dc2fd7d4c0ecdfd8f2eaa5809d677c86628c7ae290d3c11af000cf6"
@@ -325,4 +325,26 @@ func configureSpotify(ctx context.Context, exe, base string, remove, restart boo
 		return run("restart")
 	}
 	return nil
+}
+
+// Check installed files, not a heartbeat. Spotify can be closed at login.
+func spotifyNeedsRepair(base string) bool {
+	if !filepath.IsAbs(base) {
+		return true
+	}
+	root := filepath.Join(base, "Spotify")
+	if i, e := os.Stat(filepath.Join(root, "Spotify.exe")); e != nil || !i.Mode().IsRegular() || i.Size() == 0 {
+		return true
+	}
+	ui := filepath.Join(root, "Apps", "xpui")
+	html, e := os.ReadFile(filepath.Join(ui, "index.html"))
+	if e != nil || !bytes.Contains(html, []byte("extensions/"+extFile)) {
+		return true
+	}
+	js, e := os.ReadFile(filepath.Join(ui, "extensions", extFile))
+	return e != nil || !bytes.Equal(js, extensionJS)
+}
+func (a *App) StartupRepairNeeded() bool {
+	cfg := a.Settings()
+	return cfg.Enabled && PatchProblem(a.PatchState()) || cfg.SpotifyAuto && spotifyNeedsRepair(os.Getenv("APPDATA"))
 }

@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const sandbox={setTimeout,clearTimeout,AbortSignal,fetch:async()=>({status:204})};
 vm.runInNewContext(fs.readFileSync('internal/app/unmute-spotify.js','utf8').replace('start(120);',
- 'on=true;seen=stamp();globalThis.test={routePinnedPlayer,observePlayback,warmQueue,prepareNext,queueSnapshot,preserveTail,load:tracks=>{files=library(tracks)}};'),sandbox);
+ 'on=true;seen=stamp();globalThis.test={checkAlbum,playbackPage,routePinnedPlayer,observePlayback,warmQueue,prepareNext,queueSnapshot,preserveTail,load:tracks=>{files=library(tracks)}};'),sandbox);
 const t=sandbox.test,wait=ms=>new Promise(r=>setTimeout(r,ms));
 const id=c=>'spotify:track:'+c.repeat(22);
 const hit='spotify:track:2H2ekprtLWD4djsHw7Aa2Q',local='spotify:local:9mice:Narcotic:Narcotic:120';
@@ -40,7 +40,7 @@ const s={Player,Platform:{PlayerAPI:api,LocalFilesAPI:{getTracks:async()=>{reads
  assert.equal(q.nextTracks.length,0);
  console.log('PASS playlist context -> automatic replacement -> manual + shuffled tail, newer edit, stale switch');
  // A second-slot match can download early but must not displace the first slot.
- t.observePlayback(s);t.load([]);reads=0;
+ t.observePlayback(s);Player.data.context={};t.load([]);reads=0;
  const chanel=entry(id('h'),'h'),original=entry(hit,'y');
  q.nextTracks=[chanel,original,sugar,spray];
  const writes=calls.length;
@@ -92,4 +92,30 @@ const s={Player,Platform:{PlayerAPI:api,LocalFilesAPI:{getTracks:async()=>{reads
  q.nextTracks=[orig,again,sugar];
  assert.deepEqual(Array.from(t.queueSnapshot(s).tail),[again,sugar]);
  console.log('PASS RR 32-39, delayed native track, consecutive replacements, intentional repeat');
+ const album='spotify:album:'+id('G').slice(-22);
+ Player.data.context={uri:album};Player.getShuffle=()=>false;
+ const tracks=[orig,sugar,spray],foreign=[before,chanel,edit].map(x=>({...x,provider:'context'}));
+ s.GraphQL={Definitions:{queryAlbumTracks:1},Request:async()=>({data:{albumUnion:{uri:album,tracksV2:{items:tracks.map(x=>({track:x.contextTrack}))}}}})};
+ q.nextTracks=[manual,...foreign,sugar,spray];await t.checkAlbum(s);
+ assert.deepEqual(Array.from(q.nextTracks),[manual,sugar,spray]);
+ q.nextTracks=[sugar,spray];const page=t.playbackPage(file,t.queueSnapshot(s));
+ assert.deepEqual(Array.from(page.pages[0].items,x=>x.uri),[file,id('c'),id('d')]);
+ Player.data.context={uri:playlist};t.checkAlbum(s);Player.data.context={uri:album};
+ q.nextTracks=foreign;const race=t.checkAlbum(s);Player.data.context={uri:playlist};await race;
+ assert.equal(q.nextTracks,foreign);
+ Player.data.context={uri:album};Player.getShuffle=()=>true;await t.checkAlbum(s);assert.equal(q.nextTracks,foreign);
+ console.log('PASS album stale prefix, manual queue, page order, context race and shuffle');
+ Player.data.context={uri:playlist};Player.data.item={...orig.contextTrack};
+ q.track=orig;q.nextTracks=[sugar,spray];
+ let pos=0,pauses=0,resumes=0;
+ Player.getProgress=()=>pos;Player.pause=()=>{playing=false;pauses++};Player.play=()=>{playing=true;resumes++};
+ const renamed=file.replace('Unmute+FkCensor+','Unmute+');t.load([{uri:renamed}]);
+ sandbox.fetch=async()=>{await wait(35);return {status:204}};
+ let played;
+ api.play=async(ctx,src,opts)=>{played={ctx,opts};Player.data.item={uri:ctx.pages[0].items[0].uri};playing=!opts.initiallyPaused;q.track=entry(Player.data.item.uri,'now')};
+ t.observePlayback(s);assert.equal(pauses,1);assert(!playing);
+ await wait(100);assert.equal(played.opts.positionMs,0);assert(playing);assert.equal(Player.data.item.uri,renamed);
+ assert.deepEqual(Array.from(played.ctx.pages[0].items,x=>x.uri),[renamed,id('c'),id('d')]);
+ assert.equal(resumes,0);
+ console.log('PASS short hold, start replacement at zero, new Unmute ID tag and native page');
 })().catch(e=>{console.error(e);process.exitCode=1});
