@@ -20,6 +20,19 @@ func TestLiveCatalogAdditions(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	previous, err := readCatalog([]byte(`{"revision":1,"entries":[]}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = readCatalog(b, previous); err != nil {
+		t.Fatal(err)
+	}
+	for id, item := range base.assets {
+		if _, _, ok := spotifyChooseSource("id="+id+"&spotifyId="+item.spotifyID, base.assets); !ok {
+			t.Fatal("unusable addition", id)
+		}
+	}
+	t.Log("revision", base.rev, "entries", len(base.assets), "promoted", base.promoted)
 	row := spotifyPilotRow{YandexID: "9876543210", SpotifyID: strings.Repeat("x", 22), Title: "Example", Artist: "Artist", Bucket: "FkCensorData_03", Commit: strings.Repeat("a", 40), BlobOID: strings.Repeat("b", 40), Size: 9000, SourceDurationMs: 133000, SpotifyDurationMs: 133100}
 	f := catalogFeed{Revision: base.rev + 1, Entries: []spotifyPilotRow{row}}
 	raw, _ := json.Marshal(f)
