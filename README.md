@@ -2,12 +2,12 @@
 <p align="center">Оригинальные версии треков в Яндекс Музыке и Spotify для Windows</p>
 
 <p align="center">
-  <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.2/Unmute-Setup.exe"><img src="images/download.svg" width="550" alt="Скачать установщик Unmute 2.6.2 для Windows x64"></a><br>
+  <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Setup.exe"><img src="images/download.svg" width="550" alt="Скачать установщик Unmute 2.6.3 для Windows x64"></a><br>
   <a href="INSTALL.md"><img src="images/guide.svg" width="270" alt="Как установить"></a>
-  <a href="https://github.com/uvi0n/Unmute/releases/tag/v2.6.2"><img src="images/release.svg" width="270" alt="Все файлы релиза"></a>
+  <a href="https://github.com/uvi0n/Unmute/releases/tag/v2.6.3"><img src="images/release.svg" width="270" alt="Все файлы релиза"></a>
 </p>
 
-**Скачайте только [Unmute-Setup.exe](https://github.com/uvi0n/Unmute/releases/download/v2.6.2/Unmute-Setup.exe).** Откройте файл и нажмите **Установить**. В Unmute выберите нужный плеер. Можно подключить оба.
+**Скачайте только [Unmute-Setup.exe](https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Setup.exe).** Откройте файл и нажмите **Установить**. В Unmute выберите нужный плеер. Можно подключить оба.
 
 ![Первый запуск с двумя кнопками установки](images/start.png)
 
@@ -16,7 +16,7 @@
 | **Яндекс Музыка** | Unmute установит отсутствующий клиент через WinGet и применит патч. Если клиент уже есть, достаточно подключить его. |
 | **Spotify Desktop · бета** | Unmute установит отсутствующий клиент через WinGet, загрузит Spicetify и подключит расширение. Войдите в Spotify и включите **Локальные файлы**. |
 
-При подключении плеер может перезапуститься. Нужны интернет и WebView2. Установщик без цифровой подписи. [Проверить SHA-256](https://github.com/uvi0n/Unmute/releases/download/v2.6.2/SHA256SUMS.txt) · [Помощь и удаление](FAQ.md)
+При подключении плеер может перезапуститься. Нужны интернет и WebView2. Установщик без цифровой подписи. [Проверить SHA-256](https://github.com/uvi0n/Unmute/releases/download/v2.6.3/SHA256SUMS.txt) · [Помощь и удаление](FAQ.md)
 
 ## Как выглядит замена
 
@@ -38,7 +38,7 @@
 
 В нижней панели значок с волнами переключает версии Spotify и Unmute с текущего места. Стрелка вниз сохраняет замену на ПК в папке «Музыка → Unmute → AutoCache». Зелёная галочка означает, что файл закреплён и останется после очистки кэша. Сохранённые файлы занимают место сверх лимита кэша. Кнопка ⚑ открывает черновик GitHub с парой идентификаторов. Проверьте текст перед отправкой, опубликованные обращения видны всем.
 
-При включённой автозагрузке Unmute запускается в трее. Если включённое подключение Яндекс Музыки или Spotify требует восстановления, откроется окно. Закрытый Spotify сам по себе не вызывает предупреждения.
+На новой установке Unmute запускается вместе с Windows в трее. В настройках выберите «Подмена при входе в Windows» — Spotify, Яндекс Музыка, оба плеера, без подмены или «Как было». Выбор применяется при следующем входе и не запускает плееры. Если включённое подключение Яндекс Музыки или Spotify требует восстановления, откроется окно. Закрытый Spotify сам по себе не вызывает предупреждения.
 
 ## Обновление
 

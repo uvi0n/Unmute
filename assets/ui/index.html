@@ -178,6 +178,9 @@ button:disabled{cursor:default;opacity:.5}
 .pathrow .path{flex:1;min-width:0;padding:11px 14px;border-radius:10px;background:var(--panel);font-size:12px;user-select:text}
 .pathrow .btn{border-radius:10px;padding:11px 16px}
 .opt{width:100%;display:flex;align-items:center;gap:14px;padding:13px 16px;text-align:left}
+.login-mode{padding:0 16px 14px;border-bottom:1px solid var(--line)}
+.login-mode .seg.wide button{padding:7px 4px;white-space:nowrap}
+.login-mode small{display:block;color:var(--muted);font-size:11px;margin-top:7px}
 .opt + .opt{border-top:1px solid var(--line)}
 .opt .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .opt .txt b{font-size:13px;font-weight:600}
@@ -504,7 +507,7 @@ try { tab = localStorage.getItem('fkc-tab') || 'home'; } catch (_) {}
 
 const OPTS = [
   MAC ? ['autostart', 'запуск при входе в систему', 'стартует без окна, в строке меню']
-      : ['autostart', 'запуск вместе с windows', 'стартует свёрнутым в трей'],
+      : ['autostart', 'запуск вместе с windows', 'Unmute работает в трее и открывает окно, если нужно восстановить подключение'],
   ['restartYM', 'перезапуск яндекс музыки', 'запускать клиент после установки или удаления патча'],
   ['autoUpdate', 'автообновление', 'при запуске обновлять Unmute и подключённый каталог Spotify из uvi0n/Unmute'],
   ['hideToTray', MAC ? 'работать в фоне' : 'сворачивать в трей', 'крестик прячет окно, а не закрывает программу'],
@@ -772,6 +775,23 @@ function render() {
   if (!$('opts').children.length) {
     $('opts').innerHTML = OPTS.filter((o) => !o[3] || o[3] === window.fkcPlatform).map(([k, label, desc]) =>
       `<button class="opt" data-opt="${k}"><div class="txt"><b>${label}</b><span>${desc}</span></div><div class="sw"></div></button>`).join('');
+    if(!MAC)$('opts').firstElementChild.insertAdjacentHTML('afterend',
+      '<div id="login-mode" class="login-mode"><div class="label">подмена при входе в Windows</div>'+
+      '<div class="seg wide" role="group" aria-label="Подмена при входе в Windows">'+
+      '<button data-login="spotify">Spotify</button><button data-login="yandex">Яндекс Музыка</button>'+
+      '<button data-login="both">Оба</button><button data-login="off">Выкл.</button>'+
+      '<button data-login="last">Как было</button></div><small id="login-note"></small></div>');
+  }
+  if(!MAC){
+    const mode=s.settings.loginPlayers||'last';
+    $('login-mode').hidden=!s.settings.autostart;
+    $('login-mode').querySelectorAll('button').forEach(b=>{
+      const on=b.dataset.login===mode;
+      b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+    });
+    $('login-note').textContent=mode==='last'?'Сохранять последние настройки подмены обоих плееров.':
+      mode==='off'?'Запускать Unmute без подмены в обоих плеерах.':
+      'При следующем входе включить подмену '+({spotify:'только в Spotify',yandex:'только в Яндекс Музыке',both:'в обоих плеерах'}[mode])+'. Плееры сами не откроются.';
   }
   $('opts').querySelectorAll('.opt').forEach((o) => o.classList.toggle('on', !!s.settings[o.dataset.opt]));
   const busy = !!s.busy, noym = s.patch === 'noym';
@@ -964,6 +984,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.dataset.tab) setTab(t.dataset.tab);
   else if (t.dataset.act) act(t.dataset.act);
+  else if (t.dataset.login) act('setting',{key:'loginPlayers',value:t.dataset.login==='last'?'':t.dataset.login});
   else if (t.dataset.opt) act('setting', { key: t.dataset.opt, value: !S.settings[t.dataset.opt] });
   else if (t.dataset.themeValue) {
     // сначала сохранить тему: по ней программа выбирает иконку, когда окно красит шапку

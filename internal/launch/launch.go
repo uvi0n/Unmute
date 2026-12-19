@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"time"
 
@@ -64,6 +65,9 @@ func Run(o Options) {
 	// переезд из папки старого названия (FkCensor) — до того, как что-то прочитает настройки
 	store.MigrateLegacy()
 	st := store.Open()
+	if runtime.GOOS == "windows" {
+		st.WindowsStartup(startHidden && !updated)
+	}
 	if o.NoUpdates {
 		app.DisableUpdates()
 	}

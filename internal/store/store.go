@@ -14,12 +14,13 @@ import (
 const recentReplacementLimit = 256
 
 type Settings struct {
-	SpotifyAuto bool `json:"spotifyAuto"`
-	Enabled     bool `json:"enabled"`
-	Autostart   bool `json:"autostart"`
-	RestartYM   bool `json:"restartYM"`
-	AutoUpdate  bool `json:"autoUpdate"`
-	HideToTray  bool `json:"hideToTray"`
+	LoginPlayers string `json:"loginPlayers"`
+	SpotifyAuto  bool   `json:"spotifyAuto"`
+	Enabled      bool   `json:"enabled"`
+	Autostart    bool   `json:"autostart"`
+	RestartYM    bool   `json:"restartYM"`
+	AutoUpdate   bool   `json:"autoUpdate"`
+	HideToTray   bool   `json:"hideToTray"`
 	// Theme — тема окна: system (как в Windows), light или dark
 	Theme string `json:"theme"`
 	// Animations — анимации в окне программы (по умолчанию включены)
@@ -167,6 +168,32 @@ func writeState(path string, raw []byte) {
 		if err := os.Rename(tmp, path); err != nil {
 			_ = os.Remove(tmp)
 		}
+	}
+}
+
+// LoginPlayers only affects a Windows sign-in, never a normal launch or an updater restart.
+func (s *Store) WindowsStartup(login bool) {
+	if _, err := os.Stat(s.path); os.IsNotExist(err) {
+		s.UpdateSettings(func(cfg *Settings) { cfg.Autostart = true })
+	}
+	cfg := s.Settings()
+	if !login || !cfg.Autostart {
+		return
+	}
+	var ym, sp bool
+	switch cfg.LoginPlayers {
+	case "both":
+		ym, sp = true, true
+	case "spotify":
+		sp = true
+	case "yandex":
+		ym = true
+	case "off":
+	default:
+		return
+	}
+	if cfg.Enabled != ym || cfg.SpotifyAuto != sp {
+		s.UpdateSettings(func(c *Settings) { c.Enabled = ym; c.SpotifyAuto = sp })
 	}
 }
 

@@ -388,6 +388,12 @@ func (a *App) SetYMDir(dir string) error {
 func (a *App) SetSetting(key string, value any) error {
 	b, _ := value.(bool)
 	switch key {
+	case "loginPlayers":
+		v, ok := value.(string)
+		if !ok || (v != "" && v != "both" && v != "spotify" && v != "yandex" && v != "off") {
+			return fmt.Errorf("неизвестный режим подмены")
+		}
+		a.store.UpdateSettings(func(s *store.Settings) { s.LoginPlayers = v })
 	case "autostart":
 		if err := winutil.SetAutostart(b); err != nil {
 			return fmt.Errorf("автозапуск: %w", err)

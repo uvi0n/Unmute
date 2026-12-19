@@ -99,7 +99,7 @@ func TestNoDowngrade(t *testing.T) {
 func TestCandidateFiles(t *testing.T) {
 	old, newer := os.Getenv("UNMUTE_OLD_EXE"), os.Getenv("UNMUTE_NEW_EXE")
 	if old == "" || newer == "" {
-		t.Skip("requires v2.4.1 and v2.6.2 fixtures")
+		t.Skip("requires v2.6.2 and v2.6.3 fixtures")
 	}
 	prev, err := os.ReadFile(old)
 	if err != nil {
@@ -109,10 +109,10 @@ func TestCandidateFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sha(prev) != "sha256:469ee382d74b1c5fa22348688e43b843b795f9f44340ea15aa3053bb26444592" {
-		t.Fatal("wrong v2.4.1")
+	if sha(prev) != "sha256:f4eced2fea147f1d23e8f6295efb7a0e8cfbc946b9748fb8f8c8f35f5da335e5" {
+		t.Fatal("wrong v2.6.2")
 	}
-	if verifyWindowsArtifact(old, "v2.6.2") == nil || verifyWindowsArtifact(newer, "v2.4.3") == nil {
+	if verifyWindowsArtifact(old, "v2.6.3") == nil || verifyWindowsArtifact(newer, "v2.4.3") == nil {
 		t.Fatal("wrong identity")
 	}
 	for _, mode := range []string{"swap", "rollback", "badHash", "renamedSource", "renamedOld"} {
@@ -128,10 +128,10 @@ func TestCandidateFiles(t *testing.T) {
 			if mode == "badHash" {
 				digest = sha(prev)
 			}
-			srv := fakeGitHub(t, "v2.6.2", payload, digest, false)
+			srv := fakeGitHub(t, "v2.6.3", payload, digest, false)
 			a, path, _ := testApp(t, srv.URL+"/release")
 			verifyArtifact = verifyWindowsArtifact
-			a.Version = "v2.4.1"
+			a.Version = "v2.6.2"
 			if err := os.WriteFile(path, prev, 0600); err != nil {
 				t.Fatal(err)
 			}
