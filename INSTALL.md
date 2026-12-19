@@ -1,5 +1,7 @@
 # Установка Unmute 2.6.3
 
+[▶ Смотреть инструкцию с русской озвучкой и субтитрами · 1 мин 34 с](https://uvi0n.github.io/Unmute/)
+
 [![Скачать Unmute](images/download.svg)](https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Setup.exe)
 
 1. На Windows 10 или 11 x64 откройте **Unmute-Setup.exe**. Если Unmute уже работает, выйдите из него через трей.
