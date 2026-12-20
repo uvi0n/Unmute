@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const sandbox={setTimeout,clearTimeout,AbortSignal,fetch:async()=>({status:204})};
 vm.runInNewContext(fs.readFileSync('internal/app/unmute-spotify.js','utf8').replace('start(120);',
- 'on=true;seen=stamp();globalThis.test={checkAlbum,playbackPage,routePinnedPlayer,observePlayback,warmQueue,prepareNext,queueSnapshot,preserveTail,load:tracks=>{files=library(tracks)}};'),sandbox);
+ 'on=true;seen=stamp();globalThis.test={isMusicContext,isPlaylistPage,playbackPage,routePinnedPlayer,observePlayback,warmQueue,prepareNext,queueSnapshot,preserveTail,load:tracks=>{files=library(tracks)}};'),sandbox);
 const t=sandbox.test,wait=ms=>new Promise(r=>setTimeout(r,ms));
 const id=c=>'spotify:track:'+c.repeat(22);
 const hit='spotify:track:2H2ekprtLWD4djsHw7Aa2Q',local='spotify:local:9mice:Narcotic:Narcotic:120';
@@ -19,7 +19,8 @@ const api={_queue:{_client:{setQueue:async data=>{
    Player.data.item={uri:hit};q={queueRevision:'2',nextTracks:tail.slice(),prevTracks:[before]};
  }else{
    assert.equal(ctx.pages[0].items[0].uri,local);
-   Player.data.item={uri:local};q={queueRevision:'3',nextTracks:[],prevTracks:[]};
+   assert.deepEqual(Array.from(ctx.pages[0].items,x=>x.uri),[local,id('c'),id('d')]);
+   Player.data.item={uri:local};q={queueRevision:'3',nextTracks:[manual,...ctx.pages[0].items.slice(1).map(x=>entry(x.uri,x.uid))],prevTracks:[]};
  }
 }};
 const s={Player,Platform:{PlayerAPI:api,LocalFilesAPI:{getTracks:async()=>{reads++;return [{uri:local}]}}}};
@@ -28,14 +29,14 @@ const s={Player,Platform:{PlayerAPI:api,LocalFilesAPI:{getTracks:async()=>{reads
  await api.play({uri:playlist},{},{skipTo:{itemUri:hit,itemIndex:16}});
  t.observePlayback(s);await wait(80);
  assert.equal(Player.data.item.uri,local);
- assert.deepEqual(calls,[playlist,'spotify:internal:local-files','set']);
+ assert.deepEqual(calls,[playlist,'spotify:internal:local-files']);
  assert.deepEqual(Array.from(q.nextTracks),tail);
  const snapshot=t.queueSnapshot(s);
  const edit=entry(id('z'),'edit','queue');
  q.nextTracks=[edit];await t.preserveTail(s,local,snapshot);
  assert.deepEqual(q.nextTracks,[edit]);
  q.nextTracks=[manual];await t.preserveTail(s,local,snapshot);
- assert.deepEqual(Array.from(q.nextTracks),tail);
+ assert.deepEqual(Array.from(q.nextTracks),[manual]);
  q.nextTracks=[];Player.data.item.uri=id('x');await t.preserveTail(s,local,snapshot);
  assert.equal(q.nextTracks.length,0);
  console.log('PASS playlist context -> automatic replacement -> manual + shuffled tail, newer edit, stale switch');
@@ -94,17 +95,19 @@ const s={Player,Platform:{PlayerAPI:api,LocalFilesAPI:{getTracks:async()=>{reads
  console.log('PASS RR 32-39, delayed native track, consecutive replacements, intentional repeat');
  const album='spotify:album:'+id('G').slice(-22);
  Player.data.context={uri:album};Player.getShuffle=()=>false;
- const tracks=[orig,sugar,spray],foreign=[before,chanel,edit].map(x=>({...x,provider:'context'}));
- s.GraphQL={Definitions:{queryAlbumTracks:1},Request:async()=>({data:{albumUnion:{uri:album,tracksV2:{items:tracks.map(x=>({track:x.contextTrack}))}}}})};
- q.nextTracks=[manual,...foreign,sugar,spray];await t.checkAlbum(s);
- assert.deepEqual(Array.from(q.nextTracks),[manual,sugar,spray]);
- q.nextTracks=[sugar,spray];const page=t.playbackPage(file,t.queueSnapshot(s));
- assert.deepEqual(Array.from(page.pages[0].items,x=>x.uri),[file,id('c'),id('d')]);
- Player.data.context={uri:playlist};t.checkAlbum(s);Player.data.context={uri:album};
- q.nextTracks=foreign;const race=t.checkAlbum(s);Player.data.context={uri:playlist};await race;
- assert.equal(q.nextTracks,foreign);
- Player.data.context={uri:album};Player.getShuffle=()=>true;await t.checkAlbum(s);assert.equal(q.nextTracks,foreign);
- console.log('PASS album stale prefix, manual queue, page order, context race and shuffle');
+ const artist='spotify:artist:'+id('G').slice(-22);
+ assert(t.isPlaylistPage('/artist/'+artist.split(':')[2]));
+ for(const source of [album,playlist,artist]){
+   assert(t.isMusicContext(source));
+   Player.data.context={uri:source};q.nextTracks=[manual,sugar,spray];
+   const snap=t.queueSnapshot(s),page=t.playbackPage(file,snap);
+   assert.deepEqual(Array.from(page.pages[0].items,x=>x.uri),[file,id('c'),id('d')]);
+   const writes=calls.length;
+   Player.data.item={uri:file};q.track=entry(file,'local');q.nextTracks=[];
+   await t.preserveTail(s,file,snap);assert.equal(calls.length,writes);
+   Player.data.item={...orig.contextTrack};q.track=orig;
+ }
+ console.log('PASS album, artist and playlist never inject a stale global tail');
  Player.data.context={uri:playlist};Player.data.item={...orig.contextTrack};
  q.track=orig;q.nextTracks=[sugar,spray];
  let pos=0,pauses=0,resumes=0;

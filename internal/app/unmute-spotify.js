@@ -263,7 +263,8 @@
     const api=s.Platform?.PlayerAPI,raw=api?.play;
     if(typeof raw!=="function")return;
     const wrapped=async function(ctx,source,options){
-      if(active()&&(isPlaylistContext(ctx?.uri)||ctx?.uri?.startsWith("spotify:album:"))){
+      if(active()&&isMusicContext(ctx?.uri)){
+        action++;selectionUntil=0;nativeReplay=null;
         contextEpoch++;queuedReplacement=null;ahead=null;attempted.clear();
       }
       const album=ctx?.uri==="spotify:album:"+pirateAlbum.split("/").pop()||ctx?.uri==="spotify:album:5J6ZJjNjEQgqjE2qzft6Ub";
@@ -271,7 +272,7 @@
       const selected=skip?.itemUri??skip?.itemURI??skip?.trackUri??ctx?.pages?.[0]?.items?.[skip?.itemIndex??0]?.uri??singles.get(ctx?.uri);
       const requested=isTrack(selected)?selected:ctx?.uri;
       // Let Spotify materialise its own shuffled context when it did not supply pages.
-      if(active()&&(isPlaylistContext(ctx?.uri)||ctx?.uri?.startsWith("spotify:album:")&&!album&&!singles.has(ctx?.uri))&&
+      if(active()&&(isMusicContext(ctx?.uri)&&!album&&!singles.has(ctx?.uri))&&
           !localContext(ctx,options,selected,"spotify:local:placeholder")&&queueSupported(s)){
         if(isTrack(selected)&&pinned.has(selected))ensurePinned(s,{uri:selected}).catch(()=>{});
         return Reflect.apply(raw,this,arguments);
@@ -537,59 +538,24 @@
     return !!getURI(now)&&getURI(now)===current(s)&&
       (!slotUID(now)||!slotUID(item)||slotUID(now)===slotUID(item));
   }
-  let contextEpoch=0,albumCheck=null;
+  let contextEpoch=0;
   const contextURI=s=>s.Player.data?.context?.uri||s.Platform?.PlayerAPI?.getState?.()?.context?.uri||"";
-  // Never infer the playing context from the page being browsed.
-  function checkAlbum(s){
-    const album=contextURI(s),origin=current(s),epoch=contextEpoch,token=generation;
-    if(!active()||!/^spotify:album:[a-zA-Z0-9]{22}$/.test(album)||!isTrack(origin)){
-      albumCheck=null;return;
-    }
-    const def=s.GraphQL?.Definitions?.queryAlbumTracks;
-    if(!def||!queueSupported(s)||s.Player.getShuffle?.()!==false)return;
-    const key=[epoch,album,token].join("|");
-    if(albumCheck?.key===key)return albumCheck.task;
-    const q=nativeQueue(s);
-    if(!aligned(s,q)||!q.nextTracks.length)return;
-    const rev=q.queueRevision,seq=action;
-    const check={key};
-    albumCheck=check;
-    const validNow=()=>albumCheck===check&&valid(token)&&seq===action&&epoch===contextEpoch&&
-      current(s)===origin&&contextURI(s)===album&&s.Player.getShuffle?.()===false&&aligned(s,nativeQueue(s));
-    check.task=(async()=>{
-      await new Promise(r=>setTimeout(r,350));
-      if(!validNow())return;
-      if(nativeQueue(s).queueRevision!==rev){albumCheck=null;return}
-      const reply=await timed(s.GraphQL.Request(def,{uri:album,offset:0,limit:100}),2500);
-      if(!validNow()||reply?.errors?.length)return;
-      const a=reply?.data?.albumUnion,list=a?.tracksV2??a?.tracks;
-      if(!Array.isArray(list?.items)||a.uri&&a.uri!==album||a.playability?.playable===false||
-        list.totalCount>list.items.length||list.items.length>=100&&!list.totalCount)return;
-      const tracks=list.items.map(i=>i.track).filter(t=>t?.playability?.playable!==false).map(t=>t?.uri);
-      if(!tracks.every(isTrack)||tracks.indexOf(origin)<0||tracks.indexOf(origin)!==tracks.lastIndexOf(origin))return;
-      const tail=tracks.slice(tracks.indexOf(origin)+1);
-      const live=nativeQueue(s);
-      if(!tail.length||live.queueRevision!==rev)return;
-      let first=0;
-      while(live.nextTracks[first]?.provider==="queue")first++;
-      const rest=live.nextTracks.slice(first);
-      // Correct only an unrelated context, never a reorder within the album.
-      if(!rest.length||rest[0].provider!=="context"||rest.some(e=>e.provider==="queue")||
-         rest[0].blocked?.length||rest[0].removed?.length||!isTrack(getURI(rest[0]))||
-         tracks.includes(getURI(rest[0]))||rest.slice(0,3).some(e=>tracks.includes(getURI(e))))return;
-      const start=rest.findIndex(e=>getURI(e)===tail[0]);
-      const reuse=start>0&&tail.every((uri,i)=>getURI(rest[start+i])===uri);
-      const entries=reuse?rest.slice(start,start+tail.length):tail.map(uri=>({contextTrack:{uri,uid:"",metadata:{is_queued:"false"}},provider:"context",blocked:[],removed:[]}));
-      if(validNow())await timed(writeQueue(s,live,[...live.nextTracks.slice(0,first),...entries]),1800);
-    })().catch(()=>{}).finally(()=>{check.task=null});
-    return check.task;
+  function isMusicContext(uri){
+    return isPlaylistContext(uri)||/^spotify:(?:artist|album|station|radio|show|mix):/.test(uri||"");
   }
   function playbackPage(uri,snapshot){
     const first={uri,provider:null},items=[first];
     // Carry the context in this playback request. A global setQueue can survive
     // switching albums. Never copy explicit user-queued tracks into context.
-    if(snapshot&&snapshot.tail.every(e=>e.provider==="context"&&isTrack(getURI(e))&&!e.blocked?.length&&!e.removed?.length)){
-      for(const entry of snapshot.tail)items.push({uri:getURI(entry),uid:slotUID(entry),provider:null});
+    // Explicit queue entries are retained by Spotify. Copy only playable context
+    // items into this request, without rewriting the account-wide queue.
+    for(const entry of snapshot?.tail||[]){
+      if(entry.provider==="queue")continue;
+      if(!["context","autoplay"].includes(entry.provider))break;
+      const next=getURI(entry);
+      if(!isTrack(next)&&!next?.startsWith("spotify:local:")&&!next?.startsWith("spotify:episode:"))continue;
+      if(entry.blocked?.length||entry.removed?.length)continue;
+      items.push({uri:next,uid:slotUID(entry),provider:null});
     }
     return {uri:uri.startsWith("spotify:local:")?"spotify:internal:local-files":uri,pages:[{items}]};
   }
@@ -609,7 +575,7 @@
     return {tail,rev:q.queueRevision,origin:current(s),epoch:generation,seq:action,contextEpoch,context:contextURI(s)};
   }
   async function preserveTail(s,uri,snapshot){
-    if(!snapshot)return;
+    if(!snapshot||snapshot.context)return;
     const {tail,rev,origin,epoch}=snapshot;
     const same=(a,b)=>a&&b&&getURI(a)===getURI(b)&&
       (a.contextTrack?.uid||"")===(b.contextTrack?.uid||"");
@@ -618,7 +584,7 @@
       if(!valid(epoch)||current(s)!==uri||!queueSupported(s)||snapshot.seq!==action||snapshot.contextEpoch!==contextEpoch)return;
       const ctx=contextURI(s);
       if(ctx&&ctx!==snapshot.context&&ctx!=="spotify:internal:local-files"&&ctx!==uri&&
-        (isPlaylistContext(ctx)||ctx.startsWith("spotify:album:")))return;
+        isMusicContext(ctx))return;
       const q=nativeQueue(s),live=q.nextTracks;
       if(!aligned(s,q))continue;
       if(live.length>=tail.length&&tail.every((v,i)=>same(v,live[i]))){
@@ -639,7 +605,7 @@
     return /^spotify:(?:playlist:|collection:tracks|user:[^:]+:(?:playlist:|collection))/.test(uri||"");
   }
   function isPlaylistPage(path){
-    return /^\/(?:playlist\/|collection\/tracks(?:\/|$)|album\/)/.test(path||"");
+    return /^\/(?:artist\/|playlist\/|collection\/tracks(?:\/|$)|album\/)/.test(path||"");
   }
 
   function shouldPrime(s){
@@ -659,7 +625,7 @@
     const key=[generation,current(s),getURI(entry),entry?.contextTrack?.uid,q.queueRevision].join("|");
     if(slots.has(key))return slots.get(key);
     if(slots.size>=3)return Promise.resolve();
-    const task=Promise.resolve(checkAlbum(s)).then(()=>prepareSlot(s)).finally(()=>slots.delete(key));
+    const task=Promise.resolve().then(()=>prepareSlot(s)).finally(()=>slots.delete(key));
     slots.set(key,task);
     return task;
   }
@@ -686,7 +652,7 @@
       if(s.Player.isPlaying()&&s.Player.getDuration()-s.Player.getProgress()<550)return;
       // For native contexts only prefetch. Spotify advances its own queue,
       // then observePlayback performs the verified handover.
-      if(ctx&&entry.provider==="context")return;
+      if(ctx)return;
       const latest=nativeQueue(s),next=latest.nextTracks.slice();
       const original=next[0];
       const info=describe(s,t);
@@ -1133,7 +1099,6 @@
       title.after(cardHint);
     };
     const tick=()=>{
-      checkAlbum(s);
       updateTitles();
       updateCard();
       if(document.head)observePlayback(s);
@@ -1289,17 +1254,16 @@
 
   async function retryAtPosition(s,original,guard=null,holding=()=>false){
     const token=generation,n=guard?action:++action,from=original.uri;
-    const same=()=>valid(token)&&n===action&&current(s)===from;
+    const sourceContext=contextURI(s),sourceEpoch=contextEpoch;
+    const same=()=>valid(token)&&n===action&&current(s)===from&&sourceEpoch===contextEpoch&&sourceContext===contextURI(s);
     if(!same()||!pinned.has(from)||(guard&&!guard()))return;
     fileRetryAfter.delete(pinned.get(from));
     const uri=await timed(ensurePinned(s,original),16000).catch(()=>null);
     if(!same()||(guard&&!guard()))return;
     if(!uri){state(explain(original));throw Error("Файл ещё не готов")}
-    const pendingAlbum=checkAlbum(s);
-    if(pendingAlbum){await pendingAlbum;if(!same()||(guard&&!guard()))return}
     const api=s.Platform.PlayerAPI,wasPlaying=holding()||s.Player.isPlaying();
     if(guard&&s.Player.getDuration()>0&&s.Player.getDuration()-s.Player.getProgress()<800)return;
-    if(queueSupported(s)&&!nativeQueue(s).nextTracks.length&&isPlaylistContext(s.Player.data?.context?.uri)){
+    if(queueSupported(s)&&!nativeQueue(s).nextTracks.length&&isMusicContext(contextURI(s))){
       for(let i=0;i<8&&same()&&!nativeQueue(s)?.nextTracks?.length;i++)await new Promise(r=>setTimeout(r,50));
       if(!same()||(guard&&!guard()))return;
     }
