@@ -23,7 +23,18 @@ import (
 //go:embed unmute-spotify.js
 var extensionJS []byte
 
-const extFile = "unmute-spotify-262.js"
+const extFile = "unmute-spotify-264.js"
+
+// Check the active entry rather than leftover files in the Spicetify profile.
+func spotifyLegacyActive() bool {
+	base := os.Getenv("APPDATA")
+	if !filepath.IsAbs(base) {
+		return false
+	}
+	html, e := os.ReadFile(filepath.Join(base, "Spotify", "Apps", "xpui", "index.html"))
+	return e == nil && bytes.Contains(html, []byte("extensions/unmute-spotify-")) && !bytes.Contains(html, []byte("extensions/"+extFile))
+}
+
 const cliURL = "https://github.com/spicetify/cli/releases/download/v2.46.7/spicetify-2.46.7-windows-x64.zip"
 const zipSHA = "c5a723d31eae529ba13f6922a7a027124238c7f3da7edd182a73eab03c447e9e"
 const cliSHA = "de7db28c1dc2fd7d4c0ecdfd8f2eaa5809d677c86628c7ae290d3c11af000cf6"

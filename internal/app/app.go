@@ -628,6 +628,7 @@ type State struct {
 	SpotifyNowPlaying *SpotifyNowPlayingView `json:"spotifyNowPlaying"`
 	SpotifyConnected  bool                   `json:"spotifyConnected"`
 	SpotifyMode       string                 `json:"spotifyMode"`
+	SpotifyLegacy     bool                   `json:"spotifyLegacy"`
 	SpotifyFound      bool                   `json:"spotifyFound"`
 	Counters          store.Counters         `json:"localCounters"`
 	Version           string                 `json:"version"`
@@ -663,11 +664,12 @@ type State struct {
 
 func (a *App) Snapshot() State {
 	found := spotifyFound()
+	legacy := found && spotifyLegacyActive()
 	s := a.store.Settings()
 
 	a.mu.Lock()
 	st := State{
-		SpotifyMode: a.spotifyModeLocked(), SpotifyFound: found, Counters: a.store.LocalCounters(),
+		SpotifyMode: a.spotifyModeLocked(), SpotifyFound: found, SpotifyLegacy: legacy, Counters: a.store.LocalCounters(),
 		Version:         a.Version,
 		GoVersion:       strings.TrimPrefix(runtime.Version(), "go"),
 		Arch:            runtime.GOARCH,

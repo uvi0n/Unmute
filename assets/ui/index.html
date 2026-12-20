@@ -713,13 +713,19 @@ function render() {
   b.className = 'act ' + (v.dark ? 'dark' : 'light');
   b.disabled = !!v.disabled;
   b.onclick = () => (v.go ? setTab(v.go) : act(s.patch==='noym'?'setupYM':'toggle'));
-  const setup=mode==='offline'&&!s.spotifyConnected;
+  const setup=s.spotifyLegacy||(mode==='offline'&&!s.spotifyConnected);
   const sp=$('sp-auto');
   if(setup){
     sp.textContent=s.spotifyFound?'Подключить':'Установить';
     sp.className='act dark';
     $('spotify-status').textContent=s.spotifyFound?'Запустить и подключить':'Клиент не установлен';
   }
+  if(s.spotifyLegacy){
+    $('sp-dot').style.background='var(--warn)';
+    $('spotify-status').textContent='Обновите расширение очереди';
+    sp.textContent='Обновить';
+    sp.title='Spotify перезапустится';
+  }else sp.removeAttribute('title');
   sp.disabled=!!s.busy||mode==='error';
   sp.onclick=()=>setup?act('setupSpotify'):act('setting',{key:'spotifyAuto',value:!spOn});
   $('sp-repair').disabled=$('sp-remove').disabled=!!s.busy;

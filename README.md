@@ -2,18 +2,23 @@
 <p align="center">Слушайте полные версии песен в Яндекс Музыке и Spotify.<br>Включите подмену один раз и запускайте музыку привычной кнопкой Play.</p>
 
 <p align="center">
-  <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Setup.exe"><img src="images/download.svg" width="550" alt="Скачать Unmute 2.6.3 для Windows x64"></a><br>
+  <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Setup.exe"><img src="images/download.svg" width="550" alt="Скачать Unmute 2.6.4 для Windows x64"></a><br>
+  <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Web-Yandex-0.1.2.zip"><img src="images/web-download.svg" width="550" alt="Скачать расширение для Яндекс Музыки"></a><br>
   <a href="INSTALL.md"><img src="images/guide.svg" width="270" alt="Как установить"></a>
-  <a href="https://github.com/uvi0n/Unmute/releases/tag/v2.6.3"><img src="images/release.svg" width="270" alt="Все файлы релиза"></a>
+  <a href="https://github.com/uvi0n/Unmute/releases/tag/v2.6.4"><img src="images/release.svg" width="270" alt="Все файлы релиза"></a>
 </p>
 
 <p align="center"><a href="https://uvi0n.github.io/Unmute/"><img src="images/video.jpg" width="840" alt="Как настроить Unmute — открыть видеоплеер"><br><img src="images/watch.svg" width="840" alt="Смотреть видео со звуком и русскими субтитрами · 1 мин 34 с"></a></p>
 
 <p align="center"><a href="https://uvi0n.github.io/Unmute/">Смотреть в браузере</a> · <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Horizontal-RU.mp4">Скачать видео в 1080p</a> · <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Horizontal-RU.srt">Субтитры</a></p>
 
+**Что скачать?** Для Spotify и Яндекс Музыки на Windows выберите верхнюю кнопку. Для сайта Яндекс Музыки достаточно [расширения](#unmute-web-для-яндекс-музыки).
+
+**Уже пользуетесь Spotify?** После обновления Unmute нажмите «Обновить» в строке Spotify. Плеер перезапустится. Если кнопки нет, откройте настройки и нажмите «Исправить подключение».
+
 ## Первый запуск на Windows
 
-1. Скачайте **[Unmute-Setup.exe](https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Setup.exe)** и нажмите **Установить**. Для начала достаточно одного файла.
+1. Скачайте **[Unmute-Setup.exe](https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Setup.exe)** и нажмите **Установить**. Для начала достаточно одного файла.
 2. Откройте Unmute и выберите плеер. Можно подключить оба. Сохраните очередь, поскольку плеер может перезапуститься.
 3. Войдите в плеер, включите подмену и запустите трек. Оставьте Unmute в трее.
 
@@ -24,7 +29,7 @@
 
 ![Демонстрация первого запуска](images/start.png)
 
-> Windows 10 или 11 x64. Нужны интернет и WebView2. Если плеера нет на ПК, Unmute попробует установить его через WinGet. Установщик без цифровой подписи. [Контрольные суммы](https://github.com/uvi0n/Unmute/releases/download/v2.6.3/SHA256SUMS.txt) · [Подробная установка](INSTALL.md) · [Помощь и удаление](FAQ.md)
+> Windows 10 или 11 x64. Нужны интернет и WebView2. Если плеера нет на ПК, Unmute попробует установить его через WinGet. Установщик без цифровой подписи. [Контрольные суммы](https://github.com/uvi0n/Unmute/releases/download/v2.6.4/SHA256SUMS.txt) · [Подробная установка](INSTALL.md) · [Помощь и удаление](FAQ.md)
 
 ## Как понять, что подмена сработала
 
@@ -37,6 +42,12 @@
 | Волны | Сравнить версии с текущей позиции |
 | Стрелка вниз | Оставить файл в «Музыка → Unmute → AutoCache». Зелёная галочка подтверждает сохранение. Закреплённые файлы не удаляются при очистке кэша |
 | Флажок | Открыть черновик сообщения о неверной замене. Перед отправкой проверьте текст, опубликованные сообщения видны всем |
+
+### Как работает очередь Spotify
+
+Unmute сохраняет порядок доступных следующих треков, включая рекомендации умного перемешивания. Spotify воспроизводит замену как локальный файл. В этот момент название источника и значок перемешивания могут измениться. Список ограничен той частью очереди, которую Spotify уже передал. Непрерывное пополнение рекомендациями после её окончания не гарантируется.
+
+Если остались лишние песни от старой версии, удалите только их через меню очереди и запустите плейлист заново. Для воспроизведения строго по списку отключите оба режима перемешивания.
 
 ## Настройка на каждый день
 
@@ -57,7 +68,7 @@
 
 ### Unmute Web для Яндекс Музыки
 
-**[Скачать Unmute Web 0.1.2 для Brave, Chrome и Edge](https://github.com/uvi0n/Unmute/releases/download/web-v0.1.2/Unmute-Web-Yandex-0.1.2.zip)**
+**[Скачать Unmute Web 0.1.2 для Brave, Chrome и Edge](https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Web-Yandex-0.1.2.zip)**
 
 1. Распакуйте ZIP в постоянную папку.
 2. Откройте `brave://extensions`, `chrome://extensions` или `edge://extensions`. Включите режим разработчика.

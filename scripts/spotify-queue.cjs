@@ -95,6 +95,14 @@ const s={Player,Platform:{PlayerAPI:api,LocalFilesAPI:{getTracks:async()=>{reads
  console.log('PASS RR 32-39, delayed native track, consecutive replacements, intentional repeat');
  const album='spotify:album:'+id('G').slice(-22);
  Player.data.context={uri:album};Player.getShuffle=()=>false;
+ // The smart-shuffle queue in Spotify Desktop contains both providers.
+ for(const mode of ['context','enhanced_recommendation','future_recommendation']){
+   const mixed=[entry(id('e'),'a',mode),manual,sugar,entry(id('e'),'b',mode),spray];
+   const page=t.playbackPage(file,{tail:mixed});
+   assert.deepEqual(Array.from(page.pages[0].items,x=>x.uri),[file,id('e'),id('c'),id('e'),id('d')]);
+   assert.deepEqual(Array.from(page.pages[0].items.slice(1),x=>x.uid),['a','2','b','3']);
+ }
+ console.log('PASS shuffle, smart shuffle, recommendation first, repeated URI and manual queue');
  const artist='spotify:artist:'+id('G').slice(-22);
  assert(t.isPlaylistPage('/artist/'+artist.split(':')[2]));
  for(const source of [album,playlist,artist]){

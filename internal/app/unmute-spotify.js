@@ -551,7 +551,8 @@
     // items into this request, without rewriting the account-wide queue.
     for(const entry of snapshot?.tail||[]){
       if(entry.provider==="queue")continue;
-      if(!["context","autoplay"].includes(entry.provider))break;
+      // Smart Shuffle interleaves enhanced_recommendation with context.
+      // Keep Spotify's order by playable URI even when it adds a new provider.
       const next=getURI(entry);
       if(!isTrack(next)&&!next?.startsWith("spotify:local:")&&!next?.startsWith("spotify:episode:"))continue;
       if(entry.blocked?.length||entry.removed?.length)continue;
@@ -635,7 +636,7 @@
     if(!aligned(s,q))return;
     const head=getURI(entry),token=generation,epoch=contextEpoch,ctx=contextURI(s);
     if((!isTrack(origin)&&!origin?.startsWith("spotify:local:"))||!isTrack(head)||head===origin||!entry?.contextTrack||entry.blocked?.length||entry.removed?.length)return;
-    if(!["context","queue","autoplay"].includes(entry.provider))return;
+    if(!["context","queue","autoplay","enhanced_recommendation"].includes(entry.provider))return;
     const id=origin+"|"+head+"|"+(entry.contextTrack?.uid||"");
     if(stamp()<(attempted.get(id)||0))return;
     if(attempted.size>100)attempted.clear();
@@ -652,7 +653,7 @@
       if(s.Player.isPlaying()&&s.Player.getDuration()-s.Player.getProgress()<550)return;
       // For native contexts only prefetch. Spotify advances its own queue,
       // then observePlayback performs the verified handover.
-      if(ctx)return;
+      if(ctx||entry.provider==="enhanced_recommendation")return;
       const latest=nativeQueue(s),next=latest.nextTracks.slice();
       const original=next[0];
       const info=describe(s,t);

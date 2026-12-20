@@ -14,10 +14,10 @@ SetCompressor /SOLID lzma
 !define MUI_ICON "..\assets\icon_black.ico"
 !define MUI_UNICON "..\assets\icon_black.ico"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Unmute"
-VIProductVersion "2.6.3.0"
+VIProductVersion "2.6.4.0"
 VIAddVersionKey "ProductName" "Unmute"
 VIAddVersionKey "FileDescription" "Unmute для Windows x64"
-VIAddVersionKey "FileVersion" "2.6.3"
+VIAddVersionKey "FileVersion" "2.6.4"
 VIAddVersionKey "LegalCopyright" "Unmute contributors / MIT"
 Var Smoke
 Var DesktopLink
@@ -42,7 +42,7 @@ Function .onInit
  normal:
 FunctionEnd
 Function Welcome
- !insertmacro MUI_HEADER_TEXT "Unmute  2.6    /    Бета" "Яндекс Музыка и Spotify   •   Windows x64"
+ !insertmacro MUI_HEADER_TEXT "Unmute  2.6.4" "Яндекс Музыка и Spotify   •   Windows x64"
  nsDialogs::Create 1018
  Pop $0
  SetCtlColors $0 171717 FFFFFF
@@ -103,7 +103,7 @@ Section
  register:
  WriteRegStr HKCU "${KEY}" "DisplayName" "Unmute"
  WriteRegStr HKCU "${KEY}" "Publisher" "uvi0n"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "2.6.3"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "2.6.4"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Unmute.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegStr HKCU "${KEY}" "URLInfoAbout" "https://github.com/uvi0n/Unmute"

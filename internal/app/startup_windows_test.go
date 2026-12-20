@@ -23,7 +23,15 @@ func TestLoginRepair(t *testing.T) {
 		t.Fatal("missing client")
 	}
 	write(filepath.Join(root, "Spotify.exe"), []byte("client"))
+	t.Setenv("APPDATA", base)
+	write(filepath.Join(ui, "index.html"), []byte("extensions/unmute-spotify-262.js"))
+	if !spotifyLegacyActive() {
+		t.Fatal("old extension was not detected")
+	}
 	write(filepath.Join(ui, "index.html"), []byte("extensions/"+extFile))
+	if spotifyLegacyActive() {
+		t.Fatal("new extension was not recognized")
+	}
 	write(js, []byte("old"))
 	if !spotifyNeedsRepair(base) {
 		t.Fatal("outdated extension")

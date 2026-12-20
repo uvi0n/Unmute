@@ -1,8 +1,10 @@
-# Установка Unmute 2.6.3
+# Установка Unmute 2.6.4
 
 [▶ Смотреть инструкцию с русской озвучкой и субтитрами · 1 мин 34 с](https://uvi0n.github.io/Unmute/)
 
-[![Скачать Unmute](images/download.svg)](https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Setup.exe)
+[![Скачать Unmute](images/download.svg)](https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Setup.exe)
+
+Для сайта Яндекс Музыки скачайте [Unmute Web](https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Web-Yandex-0.1.2.zip) и следуйте [инструкции для браузера](README.md#unmute-web-для-яндекс-музыки).
 
 1. На Windows 10 или 11 x64 откройте **Unmute-Setup.exe**. Если Unmute уже работает, выйдите из него через трей.
 2. Нажмите **Установить**. По умолчанию появится ярлык на рабочем столе и откроется приложение.
@@ -22,7 +24,7 @@ Unmute ищет настольный клиент и применяет патч
 
 ### Компоненты Windows
 
-Для автоматической установки отсутствующих плееров нужен [WinGet](https://learn.microsoft.com/windows/package-manager/winget/). Для интерфейса нужен [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). При отсутствии этих компонентов потребуется установить их отдельно. Установщик Unmute не подписан. Сравнить хеш файла с [контрольными суммами релиза](https://github.com/uvi0n/Unmute/releases/download/v2.6.3/SHA256SUMS.txt) можно в PowerShell в папке загрузки.
+Для автоматической установки отсутствующих плееров нужен [WinGet](https://learn.microsoft.com/windows/package-manager/winget/). Для интерфейса нужен [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). При отсутствии этих компонентов потребуется установить их отдельно. Установщик Unmute не подписан. Сравнить хеш файла с [контрольными суммами релиза](https://github.com/uvi0n/Unmute/releases/download/v2.6.4/SHA256SUMS.txt) можно в PowerShell в папке загрузки.
 
 ```powershell
 Get-FileHash .\Unmute-Setup.exe -Algorithm SHA256
