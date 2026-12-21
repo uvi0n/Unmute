@@ -1,7 +1,227 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unmute · Видеоинструкция</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0%,#292342,transparent 58%),#0e1013;color:#fafafa;font:16px/1.5 system-ui}main{width:min(94%,1060px);margin:3vh auto}nav,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}a{color:inherit;text-decoration:none}b{background:#fff;color:#111;letter-spacing:-.08em;padding:8px;border-radius:11px;margin-right:8px}h1{font-size:clamp(24px,4vw,46px);letter-spacing:-.04em;margin:28px 0 0}p,small{color:#bbb9c6}p{margin:4px 0 20px}video{display:block;width:100%;max-height:65vh;aspect-ratio:16/9;background:#080808;border-radius:16px;box-shadow:0 12px 64px #0005}footer{margin:22px 0}.btn{background:#caff78;color:#101310;border-radius:12px;padding:12px 22px;font-weight:700}a:hover{text-decoration:underline}
-</style><main><nav><a href="https://github.com/uvi0n/Unmute"><b>UM</b> Unmute</a><a href="https://github.com/uvi0n/Unmute/blob/main/INSTALL.md">Инструкция ↗</a></nav>
-<h1>Как настроить Unmute</h1><p>Яндекс Музыка и Spotify для Windows · 1 мин 34 с · Русская озвучка</p>
-<video controls playsinline preload="metadata" poster="video.jpg" src="unmute.mp4"><track kind="subtitles" label="Русский" srclang="ru" src="ru.vtt"></video>
-<footer><a class="btn" href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Setup.exe">Скачать для Windows ↓</a><a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Horizontal-RU.mp4">Оригинал 1080p ↓</a></footer></main></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101016">
+  <title>Как настроить Unmute · Видео и загрузки</title>
+  <meta name="description" content="Видеоинструкция на русском для Яндекс Музыки и Spotify Desktop. Установщик Unmute для Windows и расширение для Яндекс Музыки в браузере.">
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      color-scheme: dark;
+      --ink: #f9f8ff;
+      --soft: #c1bece;
+      --line: #ffffff26;
+      --lime: #caff78;
+      --lilac: #cabaff;
+      --mono: "Cascadia Mono", Consolas, monospace;
+    }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 75% 0, #292342, transparent 56rem), #0e1013;
+      color: var(--ink);
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    header, main, footer { width: min(1160px, 92%); margin-inline: auto }
+    header, nav, footer, .brand, .meta, .links, .projects {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .25rem 1.4rem;
+    }
+    header, footer { justify-content: space-between; padding-block: 1.15rem }
+    header { border-bottom: 1px solid var(--line) }
+    a { color: inherit; text-underline-offset: .25em; text-decoration-color: #ffffff66 }
+    a:hover { color: var(--lime); text-decoration-color: currentColor }
+    :focus-visible { outline: 3px solid var(--lime); outline-offset: 4px }
+    .skip { position: absolute; top: -10rem; left: 1rem; padding: 1rem; background: #101016 }
+    .skip:focus { top: .5rem }
+    .brand { gap: .6rem; font-weight: 720; font-size: 1.25rem; letter-spacing: -.04em; text-decoration: none }
+    .brand b {
+      padding: .5rem;
+      background: var(--ink);
+      color: #111;
+      border-radius: 11px;
+      font: 800 1rem/1.4 system-ui;
+      letter-spacing: -.08em;
+    }
+    nav a, .links a, footer a { display: inline-flex; align-items: center; min-height: 44px }
+    nav a { text-decoration: none }
+    nav a:hover { text-decoration: underline }
+    .meta { margin-top: clamp(1.5rem, 3.2vw, 2.5rem); gap: .7rem; color: var(--lilac); font: 500 .9rem/1.5 var(--mono) }
+    .meta svg { color: var(--lime) }
+    h1 { font-size: clamp(2rem, 4.5vw, 3.6rem); line-height: 1.12; letter-spacing: -.05em; margin: .4rem 0 1.5rem }
+    h2 { font-size: 1.5rem; letter-spacing: -.03em; margin: 0 }
+    .watch, .downloads { display: grid; gap: clamp(1rem, 3vw, 2.5rem) }
+    .watch { grid-template-columns: minmax(0, 1fr) minmax(19rem, 27%) }
+    video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: #080808;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 12px 64px #0005;
+    }
+    .links, footer { font-size: .94rem; color: var(--soft); gap: .25rem 1.25rem }
+    .links { margin-top: .35rem }
+    .chapters h2 { padding: .15rem 0 .6rem }
+    ol { margin: 0; padding: 0; list-style: none }
+    li { border-top: 1px solid var(--line) }
+    li button, li span {
+      display: flex;
+      align-items: center;
+      gap: .8rem;
+      width: 100%;
+      padding: .88rem .25rem;
+      min-height: 44px;
+      text-align: left;
+      font: inherit;
+      background: none;
+      border: 0;
+      color: inherit;
+    }
+    li button { cursor: pointer }
+    time { color: var(--lilac); font: .94rem var(--mono) }
+    li button:is(:hover, [aria-current]), li button:is(:hover, [aria-current]) time { color: var(--lime) }
+    li button[aria-current] { text-decoration: underline; text-underline-offset: .25em }
+    .downloads { grid-template-columns: repeat(2, 1fr); margin: 1.5rem 0 2rem }
+    .downloads section { border-top: 1px solid var(--line); padding-top: 1.25rem }
+    .downloads p { margin: .35rem 0 1rem; color: var(--soft) }
+    .downloads small { display: block; color: var(--soft); margin-top: .8rem; font-size: .91rem }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: .8rem 1.2rem;
+      border-radius: 12px;
+      text-decoration: none;
+      background: var(--lime);
+      color: #101310;
+      font-weight: 720;
+    }
+    .web { background: #c8d7ff }
+    .btn:hover { color: #101310; background: #fff }
+    footer { border-top: 1px solid var(--line) }
+    @media (max-width: 62rem) {
+      .watch { grid-template-columns: minmax(0, 1fr) }
+      ol { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.25rem }
+    }
+    @media (max-width: 43rem) {
+      .downloads, ol { grid-template-columns: 1fr }
+      .btn { width: 100% }
+      nav, .links, .projects { column-gap: 1rem; font-size: .9rem }
+      header { padding-block: .8rem }
+      li button, li span { padding-block: .65rem }
+      .meta { font-size: .82rem }
+      h1 { margin-bottom: 1rem }
+      footer { padding-block: .65rem }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#video">К видео</a>
+  <header>
+    <a class="brand" href="https://github.com/uvi0n/Unmute"><b aria-hidden="true">UM</b>Unmute</a>
+    <nav aria-label="Разделы">
+      <a href="#download">Скачать</a>
+      <a href="https://github.com/uvi0n/Unmute/blob/main/INSTALL.md">Установка</a>
+      <a href="https://github.com/uvi0n/Unmute/blob/main/FAQ.md">Помощь</a>
+    </nav>
+  </header>
+  <main>
+    <div class="meta">
+      <svg width="48" height="20" viewBox="0 0 48 20" fill="none" stroke="currentColor"
+           stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 9v2M7 6v8M12 2v16M17 7v6M22 4v12M27 8v4M32 3v14M37 5v10M42 8v4M47 9v2"/>
+      </svg>
+      Windows · 1 мин 34 с · На русском
+    </div>
+    <h1 id="title">Как настроить Unmute</h1>
+    <div class="watch">
+      <div>
+        <video id="video" aria-labelledby="title" controls playsinline preload="metadata"
+               poster="video.jpg" src="unmute.mp4">
+          <track kind="subtitles" label="Русский" srclang="ru" src="ru.vtt">
+          <a href="unmute.mp4">Открыть видео MP4</a>
+        </video>
+        <div class="links">
+          <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Horizontal-RU.mp4">Скачать видео 1080p</a>
+          <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Horizontal-RU.srt">Субтитры SRT</a>
+        </div>
+      </div>
+      <section class="chapters" aria-labelledby="chapters">
+        <h2 id="chapters">Главы видео</h2>
+        <ol>
+          <li><span><time datetime="PT11S">00:11</time>Установка на Windows</span></li>
+          <li><span><time datetime="PT28S">00:28</time>Яндекс Музыка</span></li>
+          <li><span><time datetime="PT35S">00:35</time>Spotify и локальные файлы</span></li>
+          <li><span><time datetime="PT46S">00:46</time>Как проверить замену</span></li>
+          <li><span><time datetime="PT57S">00:57</time>Сравнение и сохранение</span></li>
+          <li><span><time datetime="PT1M10S">01:10</time>Подключение и кэш</span></li>
+        </ol>
+      </section>
+    </div>
+    <div id="download" class="downloads">
+      <section>
+        <h2>Windows 10 и 11 · x64</h2>
+        <p>Яндекс Музыка и Spotify Desktop (бета).</p>
+        <a class="btn" href="https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Setup.exe">Скачать Unmute 2.6.4 <span aria-hidden="true">↓</span></a>
+        <small>Установщик без цифровой подписи. <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.4/SHA256SUMS.txt">Контрольные суммы SHA‑256</a></small>
+      </section>
+      <section>
+        <h2>Расширение для браузера</h2>
+        <p>Только Яндекс Музыка в Brave, Chrome и Edge.</p>
+        <a class="btn web" href="https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Web-Yandex-0.1.2.zip">Unmute Web 0.1.2 · ZIP <span aria-hidden="true">↓</span></a>
+        <small>Работает без приложения для Windows. <a href="https://github.com/uvi0n/Unmute#unmute-web-для-яндекс-музыки">Как установить расширение</a></small>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <div class="projects">
+      <a href="https://github.com/uvi0n/Unmute">Unmute на GitHub</a>
+      <a href="https://github.com/uvi0n/Unmute/releases/tag/v2.6.4">Файлы релиза</a>
+    </div>
+    <div class="projects">
+      Ещё от uvi0n
+      <a href="https://github.com/uvi0n/One">One</a>
+      <a href="https://github.com/uvi0n/Slot">Slot</a>
+      <a href="https://github.com/uvi0n/Hub">Hub</a>
+    </div>
+  </footer>
+  <script>
+    // Без JavaScript остаётся список глав с отметками времени.
+    const video = document.querySelector('video');
+    const chapters = Array.from(document.querySelectorAll('.chapters li span'), label => {
+      const [min, sec] = label.querySelector('time').textContent.split(':').map(Number);
+      const start = min * 60 + sec;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-controls', video.id);
+      button.append(...label.childNodes);
+      label.replaceWith(button);
+      button.addEventListener('click', () => {
+        video.currentTime = start;
+        video.play().catch(() => video.focus());
+        if (video.getBoundingClientRect().top < 0) {
+          video.focus({ preventScroll: true });
+          video.scrollIntoView({ block: 'start' });
+        }
+      });
+      return { button, start };
+    });
+    video.addEventListener('timeupdate', () => {
+      chapters.forEach(({ button, start }, i) => {
+        const end = chapters[i + 1]?.start ?? video.duration;
+        if (video.currentTime >= start && video.currentTime < end) {
+          button.setAttribute('aria-current', 'time');
+        } else {
+          button.removeAttribute('aria-current');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
