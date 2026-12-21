@@ -1,20 +1,29 @@
 <h1 align="center">Unmute</h1>
-<p align="center">Слушайте полные версии песен в Яндекс Музыке и Spotify.<br>Включите подмену один раз и запускайте музыку привычной кнопкой Play.</p>
+<p align="center">Слушайте полные версии песен из каталога Unmute.<br>На Windows подключите Яндекс Музыку или Spotify Desktop. Для сайта Яндекс Музыки достаточно расширения Unmute Web.</p>
 
 <p align="center">
   <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Setup.exe"><img src="images/download.svg" width="550" alt="Скачать Unmute 2.6.4 для Windows x64"></a><br>
-  <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Web-Yandex-0.1.2.zip"><img src="images/web-download.svg" width="550" alt="Скачать расширение для Яндекс Музыки"></a><br>
+  <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.4/Unmute-Web-Yandex-0.1.2.zip"><img src="images/web-download.svg" width="550" alt="Скачать расширение Unmute Web 0.1.2 для Яндекс Музыки (ZIP)"></a><br>
   <a href="INSTALL.md"><img src="images/guide.svg" width="270" alt="Как установить"></a>
   <a href="https://github.com/uvi0n/Unmute/releases/tag/v2.6.4"><img src="images/release.svg" width="270" alt="Все файлы релиза"></a>
 </p>
 
+## С чего начать
+
+| Задача | Куда перейти |
+| --- | --- |
+| Подключить плеер | [Windows 10 и 11 x64](#первый-запуск-на-windows) · [Brave, Chrome и Edge](#unmute-web-для-яндекс-музыки) |
+| Проверить замену, сравнить версии или сохранить трек | [Отметка в Unmute и кнопки в Spotify](#как-понять-что-подмена-сработала) |
+| Разобраться с перемешиванием | [Очередь Spotify](#как-работает-очередь-spotify) |
+| Обновить каталог или изменить автозапуск | [Настройки](#настройка-на-каждый-день) |
+| Восстановить подключение или удалить программу | [Вопросы и ответы](FAQ.md) |
+| Найти исходники | [Структура проекта](#структура-проекта) · [Сборка](#сборка-для-windows-x64) |
+
+**Уже пользуетесь Spotify?** После обновления Unmute нажмите «Обновить» в строке Spotify. Плеер перезапустится. Если кнопки нет, откройте настройки и нажмите «Исправить подключение».
+
 <p align="center"><a href="https://uvi0n.github.io/Unmute/"><img src="images/video.jpg" width="840" alt="Как настроить Unmute — открыть видеоплеер"><br><img src="images/watch.svg" width="840" alt="Смотреть видео со звуком и русскими субтитрами · 1 мин 34 с"></a></p>
 
 <p align="center"><a href="https://uvi0n.github.io/Unmute/">Смотреть в браузере</a> · <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Horizontal-RU.mp4">Скачать видео в 1080p</a> · <a href="https://github.com/uvi0n/Unmute/releases/download/v2.6.3/Unmute-Horizontal-RU.srt">Субтитры</a></p>
-
-**Что скачать?** Для Spotify и Яндекс Музыки на Windows выберите верхнюю кнопку. Для сайта Яндекс Музыки достаточно [расширения](#unmute-web-для-яндекс-музыки).
-
-**Уже пользуетесь Spotify?** После обновления Unmute нажмите «Обновить» в строке Spotify. Плеер перезапустится. Если кнопки нет, откройте настройки и нажмите «Исправить подключение».
 
 ## Первый запуск на Windows
 
@@ -81,6 +90,16 @@ Unmute сохраняет порядок доступных следующих �
 
 Музыка в установщик не входит. Используйте записи, на которые у вас есть права. Unmute не заменяет подписку и не связан с Яндексом или Spotify.
 
+## Структура проекта
+
+| Компонент | Где смотреть |
+| --- | --- |
+| Настольное приложение | [Точка входа на Go](cmd/F_ckCensor/main.go) → [логика приложения](internal/app/app.go) → [интерфейс](assets/ui/index.html) |
+| Окно и значок в трее | [Окно приложения](internal/ui/) · [меню в трее](internal/tray/) |
+| Каталог Spotify | [Дополнения и формат записей](catalog/README.md) · [код каталога](internal/app/catalog.go) |
+| Расширение Unmute Web | [Манифест](web/manifest.json) · [фоновый модуль](web/background.mjs) · [всплывающее окно](web/ui/popup.html) |
+| Проверки и выпуск | [Тесты и снимки интерфейса](scripts/) · [установщик NSIS](installer/Unmute.nsi) · [история релизов](https://github.com/uvi0n/Unmute/releases) |
+
 ## Сборка для Windows x64
 
 Go 1.25.14 и NSIS 3.13. Ресурс значка уже включён в исходники.
@@ -102,3 +121,5 @@ makensis installer/Unmute.nsi
 Unmute основан на [F_ckCensor от S4YN3X](https://github.com/S4YN3X/F_ckCensor). Благодарим Hazzz895 за [FckCensor](https://github.com/Hazzz895/FckCensor) и [FckCensorData](https://github.com/Hazzz895/FckCensorData).
 
 [Лицензия MIT](LICENSE) · [Лицензии зависимостей, WebView2 и IBM Plex Mono](cmd/F_ckCensor/NOTICES.txt)
+
+Другие проекты [uvi0n](https://github.com/uvi0n) · [One](https://github.com/uvi0n/One) · [Slot](https://github.com/uvi0n/Slot) · [Hub](https://github.com/uvi0n/Hub)
